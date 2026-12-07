@@ -1,9 +1,16 @@
 import { after } from "next/server";
-import { streamText, type ModelMessage } from "ai";
+import { generateText, streamText, type ModelMessage } from "ai";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { calcCostUsd, type ModelConfig } from "@/models.config";
-import { createLanguageModel, getAvailability, getModelConfig, getProviderKeys } from "@/lib/ai/providers";
+import {
+  chargeFromMetadata,
+  createLanguageModel,
+  getAvailability,
+  getConnections,
+  getModelConfig,
+  supportsStreaming,
+} from "@/lib/ai/providers";
 import { toVietnameseError } from "@/lib/ai/errors";
 import {
   buildModelMessages,
@@ -77,9 +84,9 @@ export async function POST(req: Request) {
   }
 
   // ------------------------------------------------------------ Model
-  const [model, keys] = await Promise.all([getModelConfig(body.model), getProviderKeys()]);
+  const [model, conns] = await Promise.all([getModelConfig(body.model), getConnections()]);
   if (!model) return jsonError("Model không tồn tại hoặc đã bị xoá. Chọn model khác.", 400);
-  const availability = getAvailability(model, keys);
+  const availability = getAvailability(model, conns);
   if (!availability.available) return jsonError(`Model ${model.label} chưa dùng được: ${availability.reason}.`, 400);
 
   // ------------------------------------------------------------ Rate limit
@@ -240,7 +247,8 @@ export async function POST(req: Request) {
 
   // Giá trị cố định cho phần chạy trong stream (giữ kiểu đã kiểm tra ở trên)
   const cfg: ModelConfig = model;
-  const languageModel = createLanguageModel(cfg, keys);
+  const languageModel = createLanguageModel(cfg, conns);
+  const streaming = supportsStreaming(cfg, conns);
   const convSummary = conversation.summary;
   const userId = user.id;
 
@@ -301,6 +309,7 @@ export async function POST(req: Request) {
       let streamError: unknown = null;
       let inputTokens: number | undefined;
       let outputTokens: number | undefined;
+      let chargeUsd: number | undefined;
       let estimatedInput = 0;
 
       try {
@@ -329,7 +338,7 @@ export async function POST(req: Request) {
         estimatedInput =
           estimateTokens(instructions) + history.reduce((n, m) => n + estimateTokens(m.content), 0);
 
-        const result = streamText({
+        const callOptions = {
           model: languageModel,
           instructions,
           messages,
@@ -337,18 +346,31 @@ export async function POST(req: Request) {
           ...(cfg.supportsTemperature && assistant ? { temperature: assistant.temperature } : {}),
           maxRetries: 1, // retry 1 lần với lỗi 429/5xx
           abortSignal: signal,
-        });
+        };
 
-        for await (const part of result.stream) {
-          if (part.type === "text-delta") {
-            text += part.text;
-            send({ type: "text", text: part.text });
-          } else if (part.type === "error") {
-            streamError = part.error;
-          } else if (part.type === "finish") {
-            inputTokens = part.totalUsage.inputTokens;
-            outputTokens = part.totalUsage.outputTokens;
+        if (streaming) {
+          const result = streamText(callOptions);
+          for await (const part of result.stream) {
+            if (part.type === "text-delta") {
+              text += part.text;
+              send({ type: "text", text: part.text });
+            } else if (part.type === "error") {
+              streamError = part.error;
+            } else if (part.type === "finish-step") {
+              chargeUsd = chargeFromMetadata(part.providerMetadata) ?? chargeUsd;
+            } else if (part.type === "finish") {
+              inputTokens = part.totalUsage.inputTokens;
+              outputTokens = part.totalUsage.outputTokens;
+            }
           }
+        } else {
+          // Nhà cung cấp không hỗ trợ streaming → đợi trả lời xong rồi gửi một lần
+          const result = await generateText(callOptions);
+          text = result.text;
+          if (text) send({ type: "text", text });
+          inputTokens = result.totalUsage.inputTokens;
+          outputTokens = result.totalUsage.outputTokens;
+          chargeUsd = chargeFromMetadata(result.finalStep.providerMetadata);
         }
       } catch (err) {
         if (!signal.aborted) streamError = err;
@@ -356,7 +378,7 @@ export async function POST(req: Request) {
 
       const aborted = signal.aborted;
       const errorMessage = streamError ? toVietnameseError(streamError, cfg) : null;
-      if (streamError) console.error("[api/chat] provider error:", cfg.provider, cfg.id, errorMessage);
+      if (streamError) console.error("[api/chat] provider error:", cfg.providerLabel, cfg.apiModelId, errorMessage);
 
       // Không sinh được chữ nào và có lỗi → báo lỗi, không lưu tin trống
       if (!text && errorMessage) {
@@ -379,7 +401,7 @@ export async function POST(req: Request) {
           model: cfg.id,
           input_tokens: inTok,
           output_tokens: outTok,
-          cost_usd: calcCostUsd(cfg, inTok, outTok),
+          cost_usd: chargeUsd ?? calcCostUsd(cfg, inTok, outTok),
           status,
           error: errorMessage,
         })

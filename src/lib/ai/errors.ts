@@ -1,6 +1,6 @@
 import "server-only";
 import { APICallError, LoadAPIKeyError, RetryError, StreamProviderError } from "ai";
-import { PROVIDER_LABELS, type ModelConfig } from "@/models.config";
+import type { ModelConfig } from "@/models.config";
 
 interface ErrorInfo {
   status?: number;
@@ -25,7 +25,7 @@ function extract(error: unknown): ErrorInfo {
  * Không bao giờ trả về API key hay chi tiết nhạy cảm.
  */
 export function toVietnameseError(error: unknown, model: ModelConfig): string {
-  const provider = PROVIDER_LABELS[model.provider];
+  const provider = model.providerLabel;
 
   if (LoadAPIKeyError.isInstance(error)) {
     return `Chưa cấu hình API key cho ${provider}. Báo Chủ tài khoản nhập key ở trang Quản trị → API key.`;
@@ -41,7 +41,7 @@ export function toVietnameseError(error: unknown, model: ModelConfig): string {
     return `API key của ${provider} không hợp lệ hoặc đã bị thu hồi. Báo Chủ tài khoản kiểm tra lại key ở trang Quản trị → API key.`;
   }
   if (status === 404 || text.includes("model_not_found") || text.includes("not found") && text.includes("model")) {
-    return `Model "${model.id}" không tồn tại hoặc tài khoản chưa được dùng model này. Kiểm tra lại model ID ở trang Quản trị → Model.`;
+    return `Model "${model.apiModelId}" không tồn tại hoặc tài khoản chưa được dùng model này. Kiểm tra lại model ID ở trang Quản trị → Model.`;
   }
   if (status === 429 || text.includes("rate limit") || text.includes("resource_exhausted")) {
     return `${provider} đang giới hạn tốc độ (quá nhiều yêu cầu). Đợi khoảng 1 phút rồi thử lại.`;

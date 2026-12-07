@@ -85,7 +85,9 @@ export interface CurrentUser {
 export interface PublicModel {
   id: string;
   label: string;
-  provider: "anthropic" | "openai" | "google";
+  provider: "anthropic" | "openai" | "google" | "custom";
+  /** Tên nhà cung cấp để nhóm trong menu chọn model */
+  providerLabel: string;
   description?: string;
   vision: boolean;
   supportsTemperature: boolean;

@@ -34,12 +34,12 @@ Bố cục kiểu ChatGPT/Claude, tiếng Việt, responsive, dark/light mode. M
 
 ## Ghi chú kỹ thuật (dành cho AI khi mở phiên mới)
 
-Trạng thái: Bước 1 → 7 xong. Đã thêm phân quyền 2 cấp (Chủ/Thành viên), đăng ký tự do, quản lý API key + model trong app (migration 0003). Supabase project đã chạy đủ 0001–0003.
+Trạng thái: Bước 1 → 7 xong. Đã thêm phân quyền 2 cấp (Chủ/Thành viên), đăng ký tự do, quản lý API key + model trong app (migration 0003). Thêm nhà cung cấp bên thứ 3 kiểu OpenAI (bảng `custom_providers`, migration 0004) — đang dùng Nexrall (`https://api.nexrall.com/api/v1`, KHÔNG có streaming, lỗi khi gửi ảnh, trả `charge_usd`). Supabase project đã chạy đủ 0001–0004.
 
 - **Next.js 16**: `middleware` đổi tên thành `src/proxy.ts`. `params`/`searchParams` là Promise. Đã TẮT `cacheComponents` vì toàn bộ app phụ thuộc cookie đăng nhập. Đọc `node_modules/next/dist/docs/` trước khi dùng API lạ.
 - **AI SDK v7**: dùng `instructions` (không phải `system`), đọc `result.stream` (không phải `fullStream`).
 - **shadcn/ui style base-nova** dùng Base UI (`@base-ui/react`), không phải Radix: dùng prop `render={<Button/>}` thay cho `asChild`. Form dùng `<select>` native cho chắc.
-- **Model**: bảng `ai_models`, đọc qua `getModelConfigs()` trong `src/lib/ai/providers.ts`. Claude 5.x KHÔNG nhận `temperature` (API trả lỗi 400) → `supports_temperature = false`. Key: `getProviderKeys()` (RPC `get_provider_keys` trả bản mã → `decryptSecret`, fallback env); `createLanguageModel(cfg, keys)`.
+- **Model**: bảng `ai_models`, đọc qua `getModelConfigs()` trong `src/lib/ai/providers.ts`. Claude 5.x KHÔNG nhận `temperature` (API trả lỗi 400) → `supports_temperature = false`. Key: `getProviderKeys()` (RPC `get_provider_keys` trả bản mã → `decryptSecret`, fallback env); `createLanguageModel(cfg, conns)` (provider 'custom' dùng `@ai-sdk/openai-compatible`). `ai_models.id` = id trong app (không đổi), `api_model_id` = tên gửi lên API. Nhà cung cấp không streaming → `/api/chat` dùng `generateText` rồi gửi 1 event `text`; chi phí ưu tiên `charge_usd` thật.
 - **Luồng chat**: `/api/chat` trả NDJSON (`meta` → `text`… → `done` | `error`). Server tự ghi tin user/assistant vào DB, tính token + chi phí. Stop = client abort → server lưu phần đã sinh với `status = 'stopped'`.
 - **Context dài**: `src/lib/ai/context.ts` ước lượng token; vượt 80% context window → tóm tắt tin cũ vào `conversations.summary`, mốc `summarized_until`.
 - **Bảo mật**: không dùng service-role key. Mọi truy vấn chạy bằng phiên của user → RLS quyết định. Vai trò: `current_user_role()` = 'admin' nếu email nằm trong `allowed_emails` với role admin, còn lại mọi user đăng nhập là 'member' (đã bỏ trigger whitelist ở 0003). Rate limit qua hàm SQL `check_rate_limit`.

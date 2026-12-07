@@ -8,15 +8,24 @@
  * File này được import cả ở client — KHÔNG đặt API key ở đây.
  */
 
+/** 3 hãng chính thức (key nhập ở Quản trị → API key) */
 export const PROVIDERS = ["anthropic", "openai", "google"] as const;
 export type Provider = (typeof PROVIDERS)[number];
+/** "custom" = nhà cung cấp bên thứ 3 có API kiểu OpenAI (Base URL + key riêng) */
+export type ProviderKind = Provider | "custom";
 
 export interface ModelConfig {
-  /** Model ID gửi lên API của hãng */
+  /** ID trong app (không đổi, lưu trong lịch sử tin nhắn) */
   id: string;
+  /** Model ID gửi lên API của hãng / nhà cung cấp */
+  apiModelId: string;
   /** Tên hiển thị trong app */
   label: string;
-  provider: Provider;
+  provider: ProviderKind;
+  /** Chỉ có khi provider = "custom" */
+  customProviderId: string | null;
+  /** Tên nhà cung cấp hiển thị (VD "Anthropic (Claude)", "Nexrall") */
+  providerLabel: string;
   /** Số token tối đa của context window */
   contextWindow: number;
   /** Số token tối đa model được phép trả về mỗi lượt */

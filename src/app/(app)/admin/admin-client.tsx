@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Crown, KeyRound, Pencil, Plus, Star, Trash2 } from "lucide-react";
+import { Crown, Globe, KeyRound, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,11 +19,14 @@ import {
 } from "@/components/ui/dialog";
 import { PageHeader } from "@/components/page-header";
 import {
+  deleteCustomProvider,
   deleteModel,
   deleteProviderKey,
+  saveCustomProvider,
   saveModel,
   saveProviderKey,
   setModelEnabled,
+  type CustomProviderInput,
   type ModelInput,
 } from "@/app/actions/admin";
 import { PROVIDER_LABELS, PROVIDERS, type ModelConfig, type Provider } from "@/models.config";
@@ -34,6 +37,15 @@ export interface KeyStatus {
   hint: string | null;
   updatedAt: string | null;
   hasEnvKey: boolean;
+}
+
+export interface CustomProviderRow {
+  id: string;
+  name: string;
+  baseUrl: string;
+  hint: string;
+  supportsStreaming: boolean;
+  updatedAt: string;
 }
 
 export interface MemberRow {
@@ -65,11 +77,13 @@ const dateFmt = new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium" });
 
 export function AdminClient({
   keys,
+  customProviders,
   models,
   members,
   encryptionReady,
 }: {
   keys: KeyStatus[];
+  customProviders: CustomProviderRow[];
   models: ModelConfig[];
   members: MemberRow[];
   encryptionReady: boolean;
@@ -89,9 +103,10 @@ export function AdminClient({
           </TabsList>
           <TabsContent value="keys" className="pt-4">
             <KeysSection keys={keys} encryptionReady={encryptionReady} />
+            <CustomProvidersSection providers={customProviders} encryptionReady={encryptionReady} />
           </TabsContent>
           <TabsContent value="models" className="pt-4">
-            <ModelsSection models={models} keys={keys} />
+            <ModelsSection models={models} keys={keys} customProviders={customProviders} />
           </TabsContent>
           <TabsContent value="members" className="pt-4">
             <MembersSection members={members} />
@@ -189,12 +204,186 @@ function KeyCard({ status, disabled }: { status: KeyStatus; disabled: boolean })
   );
 }
 
+// ================================================================== Nhà cung cấp bên thứ 3
+
+function CustomProvidersSection({
+  providers,
+  encryptionReady,
+}: {
+  providers: CustomProviderRow[];
+  encryptionReady: boolean;
+}) {
+  const { pending, act } = useAction();
+  const [editing, setEditing] = useState<{ id: string | null; value: CustomProviderInput } | null>(null);
+
+  return (
+    <div className="mt-10 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="font-heading text-lg font-semibold">Nhà cung cấp khác</h2>
+          <p className="text-sm text-muted-foreground">
+            Bên thứ 3 có API kiểu OpenAI (<code>/chat/completions</code>), VD Nexrall. Thêm xong thì vào tab Model để
+            thêm model của họ.
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          disabled={!encryptionReady}
+          onClick={() =>
+            setEditing({ id: null, value: { name: "", baseUrl: "", apiKey: "", supportsStreaming: false } })
+          }
+        >
+          <Plus />
+          Thêm nhà cung cấp
+        </Button>
+      </div>
+
+      {providers.length === 0 ? (
+        <p className="rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">
+          Chưa có nhà cung cấp nào.
+        </p>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          {providers.map((p) => (
+            <div key={p.id} className="space-y-2 rounded-2xl border bg-card p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <Globe className="size-4 shrink-0 text-muted-foreground" />
+                  <h3 className="truncate font-semibold">{p.name}</h3>
+                </div>
+                <div className="flex shrink-0">
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label={`Sửa ${p.name}`}
+                    title="Sửa"
+                    onClick={() =>
+                      setEditing({
+                        id: p.id,
+                        value: { name: p.name, baseUrl: p.baseUrl, apiKey: "", supportsStreaming: p.supportsStreaming },
+                      })
+                    }
+                  >
+                    <Pencil />
+                  </Button>
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    disabled={pending}
+                    aria-label={`Xoá ${p.name}`}
+                    title="Xoá"
+                    onClick={() => {
+                      if (confirm(`Xoá nhà cung cấp “${p.name}”? Mọi model của nhà cung cấp này cũng bị xoá.`)) {
+                        act(() => deleteCustomProvider(p.id), "Đã xoá nhà cung cấp.");
+                      }
+                    }}
+                  >
+                    <Trash2 />
+                  </Button>
+                </div>
+              </div>
+              <p className="truncate font-mono text-xs text-muted-foreground" title={p.baseUrl}>
+                {p.baseUrl}
+              </p>
+              <p className="text-xs">
+                <span className="text-emerald-700 dark:text-emerald-400">Key ••••{p.hint}</span>
+                <span className="text-muted-foreground">
+                  {" "}
+                  · {p.supportsStreaming ? "Có streaming" : "Không streaming"} · {dateFmt.format(new Date(p.updatedAt))}
+                </span>
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {editing && (
+        <CustomProviderDialog
+          key={editing.id ?? "new"}
+          id={editing.id}
+          initial={editing.value}
+          onClose={() => setEditing(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function CustomProviderDialog({
+  id,
+  initial,
+  onClose,
+}: {
+  id: string | null;
+  initial: CustomProviderInput;
+  onClose: () => void;
+}) {
+  const { pending, act } = useAction();
+  const [f, setF] = useState(initial);
+  const set = <K extends keyof CustomProviderInput>(k: K, v: CustomProviderInput[K]) =>
+    setF((prev) => ({ ...prev, [k]: v }));
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{id ? "Sửa nhà cung cấp" : "Thêm nhà cung cấp"}</DialogTitle>
+          <DialogDescription>Key được mã hoá trước khi lưu, sau khi lưu chỉ hiện 4 ký tự cuối.</DialogDescription>
+        </DialogHeader>
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            act(() => saveCustomProvider({ ...f, id }), "Đã lưu nhà cung cấp.", onClose);
+          }}
+        >
+          <Field label="Tên (hiển thị trong menu chọn model)">
+            <Input value={f.name} onChange={(e) => set("name", e.target.value)} placeholder="VD: Nexrall" required maxLength={60} />
+          </Field>
+          <Field label="Base URL">
+            <Input
+              value={f.baseUrl}
+              onChange={(e) => set("baseUrl", e.target.value)}
+              placeholder="VD: https://api.nexrall.com/api/v1"
+              required
+              className="font-mono"
+            />
+          </Field>
+          <Field label={id ? "API key mới (để trống = giữ key cũ)" : "API key"}>
+            <Input
+              type="password"
+              autoComplete="off"
+              value={f.apiKey ?? ""}
+              onChange={(e) => set("apiKey", e.target.value)}
+              required={!id}
+            />
+          </Field>
+          <Toggle
+            checked={f.supportsStreaming}
+            onChange={(v) => set("supportsStreaming", v)}
+            label="Hỗ trợ streaming (chữ chạy dần) — Nexrall hiện chưa hỗ trợ: tắt"
+          />
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Huỷ
+            </Button>
+            <Button type="submit" disabled={pending}>
+              Lưu
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 // ================================================================== Model
 
 const EMPTY_MODEL: ModelInput = {
-  id: "",
+  apiModelId: "",
   label: "",
   provider: "anthropic",
+  customProviderId: null,
   description: "",
   contextWindow: 200_000,
   maxOutputTokens: 16_000,
@@ -207,10 +396,21 @@ const EMPTY_MODEL: ModelInput = {
   sortOrder: 100,
 };
 
-function ModelsSection({ models, keys }: { models: ModelConfig[]; keys: KeyStatus[] }) {
+function ModelsSection({
+  models,
+  keys,
+  customProviders,
+}: {
+  models: ModelConfig[];
+  keys: KeyStatus[];
+  customProviders: CustomProviderRow[];
+}) {
   const { pending, act } = useAction();
-  const [editing, setEditing] = useState<{ originalId: string | null; value: ModelInput } | null>(null);
-  const hasKey = (p: Provider) => keys.some((k) => k.provider === p && (k.hint || k.hasEnvKey));
+  const [editing, setEditing] = useState<{ modelId: string | null; value: ModelInput } | null>(null);
+  const hasKey = (m: ModelConfig) =>
+    m.provider === "custom"
+      ? customProviders.some((c) => c.id === m.customProviderId)
+      : keys.some((k) => k.provider === m.provider && (k.hint || k.hasEnvKey));
 
   return (
     <div className="space-y-4">
@@ -218,7 +418,7 @@ function ModelsSection({ models, keys }: { models: ModelConfig[]; keys: KeyStatu
         <p className="text-sm text-muted-foreground">
           Model ID phải đúng tên trên trang tài liệu của hãng. Tên hiển thị thì đặt tuỳ ý.
         </p>
-        <Button onClick={() => setEditing({ originalId: null, value: { ...EMPTY_MODEL } })}>
+        <Button onClick={() => setEditing({ modelId: null, value: { ...EMPTY_MODEL } })}>
           <Plus />
           Thêm model
         </Button>
@@ -254,11 +454,11 @@ function ModelsSection({ models, keys }: { models: ModelConfig[]; keys: KeyStatu
                       </span>
                     )}
                   </p>
-                  <p className="font-mono text-xs text-muted-foreground">{m.id}</p>
+                  <p className="font-mono text-xs text-muted-foreground">{m.apiModelId}</p>
                 </td>
                 <td className="px-4 py-3">
-                  <p>{PROVIDER_LABELS[m.provider]}</p>
-                  {!hasKey(m.provider) && <p className="text-xs text-destructive">Chưa có API key</p>}
+                  <p>{m.providerLabel}</p>
+                  {!hasKey(m) && <p className="text-xs text-destructive">Chưa có API key</p>}
                 </td>
                 <td className="px-4 py-3 text-xs whitespace-nowrap">
                   <p>Vào ${m.inputPricePerMTok}</p>
@@ -281,11 +481,12 @@ function ModelsSection({ models, keys }: { models: ModelConfig[]; keys: KeyStatu
                     title="Sửa"
                     onClick={() =>
                       setEditing({
-                        originalId: m.id,
+                        modelId: m.id,
                         value: {
-                          id: m.id,
+                          apiModelId: m.apiModelId,
                           label: m.label,
                           provider: m.provider,
+                          customProviderId: m.customProviderId,
                           description: m.description ?? "",
                           contextWindow: m.contextWindow,
                           maxOutputTokens: m.maxOutputTokens,
@@ -325,9 +526,10 @@ function ModelsSection({ models, keys }: { models: ModelConfig[]; keys: KeyStatu
 
       {editing && (
         <ModelDialog
-          key={editing.originalId ?? "new"}
-          originalId={editing.originalId}
+          key={editing.modelId ?? "new"}
+          modelId={editing.modelId}
           initial={editing.value}
+          customProviders={customProviders}
           onClose={() => setEditing(null)}
         />
       )}
@@ -338,12 +540,14 @@ function ModelsSection({ models, keys }: { models: ModelConfig[]; keys: KeyStatu
 const selectClass = "h-9 w-full rounded-lg border border-input bg-transparent px-2 text-sm dark:bg-input/30";
 
 function ModelDialog({
-  originalId,
+  modelId,
   initial,
+  customProviders,
   onClose,
 }: {
-  originalId: string | null;
+  modelId: string | null;
   initial: ModelInput;
+  customProviders: CustomProviderRow[];
   onClose: () => void;
 }) {
   const { pending, act } = useAction();
@@ -355,30 +559,53 @@ function ModelDialog({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>{originalId ? "Sửa model" : "Thêm model"}</DialogTitle>
+          <DialogTitle>{modelId ? "Sửa model" : "Thêm model"}</DialogTitle>
           <DialogDescription>Giá dùng để tính chi phí mỗi tin nhắn (USD cho 1 triệu token).</DialogDescription>
         </DialogHeader>
         <form
           className="grid gap-4 sm:grid-cols-2"
           onSubmit={(e) => {
             e.preventDefault();
-            act(() => saveModel(f, originalId), "Đã lưu model.", onClose);
+            act(() => saveModel(f, modelId), "Đã lưu model.", onClose);
           }}
         >
           <Field label="Tên hiển thị" className="sm:col-span-2">
             <Input value={f.label} onChange={(e) => set("label", e.target.value)} placeholder="VD: Claude viết kịch bản" required maxLength={100} />
           </Field>
-          <Field label="Hãng">
-            <select value={f.provider} onChange={(e) => set("provider", e.target.value as Provider)} className={selectClass}>
+          <Field label="Nhà cung cấp">
+            <select
+              value={f.provider === "custom" ? `custom:${f.customProviderId ?? ""}` : f.provider}
+              disabled={modelId !== null}
+              onChange={(e) => {
+                const v = e.target.value;
+                if (v.startsWith("custom:")) {
+                  setF((prev) => ({ ...prev, provider: "custom", customProviderId: v.slice(7), supportsTemperature: false, vision: false }));
+                } else {
+                  setF((prev) => ({ ...prev, provider: v as Provider, customProviderId: null }));
+                }
+              }}
+              className={selectClass}
+            >
               {PROVIDERS.map((p) => (
                 <option key={p} value={p}>
                   {PROVIDER_LABELS[p]}
                 </option>
               ))}
+              {customProviders.map((c) => (
+                <option key={c.id} value={`custom:${c.id}`}>
+                  {c.name}
+                </option>
+              ))}
             </select>
           </Field>
-          <Field label="Model ID (theo tài liệu của hãng)">
-            <Input value={f.id} onChange={(e) => set("id", e.target.value)} placeholder="VD: claude-sonnet-5-5" required className="font-mono" />
+          <Field label="Model ID (đúng tên nhà cung cấp quy định)">
+            <Input
+              value={f.apiModelId}
+              onChange={(e) => set("apiModelId", e.target.value)}
+              placeholder="VD: claude-haiku-5-5"
+              required
+              className="font-mono"
+            />
           </Field>
           <Field label="Mô tả ngắn" className="sm:col-span-2">
             <Input value={f.description ?? ""} onChange={(e) => set("description", e.target.value)} maxLength={300} />

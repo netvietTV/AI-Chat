@@ -41,6 +41,7 @@ npm install
 2. Mở file [supabase/migrations/0001_init.sql](supabase/migrations/0001_init.sql), copy **toàn bộ**, dán vào, bấm **Run**. Thấy `Success` là được.
 3. Tạo query mới, làm tương tự với [supabase/migrations/0002_seed.sql](supabase/migrations/0002_seed.sql) (4 trợ lý kịch bản + 3 prompt mẫu).
 4. Tiếp tục với [supabase/migrations/0003_open_signup_keys_models.sql](supabase/migrations/0003_open_signup_keys_models.sql) (mở đăng ký tự do, bảng API key và bảng model).
+5. Rồi [supabase/migrations/0004_custom_providers.sql](supabase/migrations/0004_custom_providers.sql) (nhà cung cấp bên thứ 3 như Nexrall).
 
 ### 2.3 Đặt tài khoản Chủ (BẮT BUỘC)
 App có 2 cấp quyền:
@@ -117,10 +118,22 @@ npm run build       # build bản production
 - Sau khi lưu, app chỉ hiện 4 ký tự cuối. Muốn đổi key thì dán key mới đè lên.
 - Dự phòng: vẫn có thể đặt key bằng biến môi trường `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`. Key nhập trong app được ưu tiên.
 
+### Nhà cung cấp bên thứ 3 (VD Nexrall)
+Bên trung gian có API kiểu OpenAI (`POST <Base URL>/chat/completions`). **Quản trị → API key → Nhà cung cấp khác → Thêm nhà cung cấp**:
+- **Tên**: hiện làm nhóm trong menu chọn model (VD `Nexrall`).
+- **Base URL**: phần trước `/chat/completions` (VD `https://api.nexrall.com/api/v1`).
+- **API key**: key họ cấp (Nexrall: `nx_live_…`), lưu mã hoá như key chính hãng.
+- **Hỗ trợ streaming**: tắt nếu họ không hỗ trợ — khi đó câu trả lời hiện ra một lần khi AI viết xong (Nút Stop vẫn dùng được). Nexrall hiện **chưa** hỗ trợ streaming.
+
+Sau đó vào tab **Model → Thêm model**, ô *Nhà cung cấp* chọn tên vừa tạo, *Model ID* điền đúng tên model của họ (VD `claude-haiku-5-5`).
+Nếu nhà cung cấp trả chi phí thật mỗi lần gọi (Nexrall: `charge_usd`) thì app dùng số đó; không có thì tính theo giá bạn điền.
+
+> Nexrall hiện báo lỗi khi gửi ảnh, nên model qua Nexrall đang để tắt *Nhận ảnh*.
+
 ### Thêm / đặt tên model — trong app
 **Quản trị → Model → Thêm model**, điền:
 - **Tên hiển thị**: đặt tuỳ ý (VD “Claude viết kịch bản”) — thành viên thấy tên này.
-- **Hãng** và **Model ID**: ID phải đúng chính tả trên trang docs của hãng ([Claude](https://docs.claude.com/en/docs/about-claude/models), [OpenAI](https://platform.openai.com/docs/models), [Gemini](https://ai.google.dev/gemini-api/docs/models)).
+- **Nhà cung cấp** và **Model ID**: ID phải đúng chính tả trên trang docs của hãng / nhà cung cấp ([Claude](https://docs.claude.com/en/docs/about-claude/models), [OpenAI](https://platform.openai.com/docs/models), [Gemini](https://ai.google.dev/gemini-api/docs/models)).
 - Context window, max output, giá input/output (USD / 1 triệu token) → dùng để tính chi phí mỗi tin.
 - Công tắc: **Bật** (thành viên chọn được), **Mặc định** (model chọn sẵn khi chat mới), **Nhận ảnh**, **Nhận temperature** (Claude 5.x: tắt — gửi sẽ lỗi).
 

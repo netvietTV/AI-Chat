@@ -11,7 +11,6 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useApp } from "@/components/layout/app-context";
-import { PROVIDER_LABELS, type Provider } from "@/models.config";
 import { cn } from "@/lib/utils";
 
 export function ModelPicker({
@@ -25,7 +24,8 @@ export function ModelPicker({
 }) {
   const { models } = useApp();
   const current = models.find((m) => m.id === value);
-  const providers = (["anthropic", "openai", "google"] as Provider[]).filter((p) => models.some((m) => m.provider === p));
+  // Nhóm theo nhà cung cấp, giữ thứ tự xuất hiện của model
+  const providers = [...new Set(models.map((m) => m.providerLabel))];
 
   return (
     <DropdownMenu>
@@ -43,9 +43,9 @@ export function ModelPicker({
         {providers.map((p, i) => (
           <DropdownMenuGroup key={p}>
             {i > 0 && <DropdownMenuSeparator />}
-            <DropdownMenuLabel>{PROVIDER_LABELS[p]}</DropdownMenuLabel>
+            <DropdownMenuLabel>{p}</DropdownMenuLabel>
             {models
-              .filter((m) => m.provider === p)
+              .filter((m) => m.providerLabel === p)
               .map((m) => (
                 <DropdownMenuItem
                   key={m.id}

@@ -3,10 +3,11 @@ import { cache } from "react";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { createOpenAI } from "@ai-sdk/openai";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { LanguageModel } from "ai";
 import { createClient } from "@/lib/supabase/server";
 import { decryptSecret } from "@/lib/crypto";
-import { PROVIDERS, type ModelConfig, type Provider } from "@/models.config";
+import { PROVIDER_LABELS, PROVIDERS, type ModelConfig, type Provider, type ProviderKind } from "@/models.config";
 import type { PublicModel } from "@/lib/types";
 
 /** Biến môi trường dự phòng cho API key (dùng khi Chủ chưa nhập key trong trang Quản trị) */
@@ -19,10 +20,69 @@ export const PROVIDER_ENV: Record<Provider, string> = {
 export type KeySource = "app" | "env" | null;
 export type ProviderKeys = Record<Provider, { key: string; source: KeySource }>;
 
+export interface CustomConnection {
+  id: string;
+  name: string;
+  baseURL: string;
+  /** "" nếu không giải mã được */
+  key: string;
+  supportsStreaming: boolean;
+}
+
+export interface Connections {
+  official: ProviderKeys;
+  custom: Map<string, CustomConnection>;
+}
+
+/**
+ * API key + nhà cung cấp bên thứ 3. Key Chủ nhập trong app được giải mã ở server;
+ * hãng chính thức không có key trong app thì dùng biến môi trường. KHÔNG bao giờ trả về client.
+ */
+export const getConnections = cache(async (): Promise<Connections> => {
+  const supabase = await createClient();
+  const [{ data: keyRows }, { data: customRows }] = await Promise.all([
+    supabase.rpc("get_provider_keys"),
+    supabase.rpc("get_custom_provider_secrets"),
+  ]);
+
+  const stored = new Map<string, string>(
+    ((keyRows ?? []) as { provider: string; encrypted_key: string }[]).map((r) => [r.provider, r.encrypted_key]),
+  );
+  const official = {} as ProviderKeys;
+  for (const p of PROVIDERS) {
+    const enc = stored.get(p);
+    const appKey = enc ? decryptSecret(enc) : null;
+    const envKey = process.env[PROVIDER_ENV[p]]?.trim() || "";
+    if (appKey) official[p] = { key: appKey, source: "app" };
+    else if (envKey) official[p] = { key: envKey, source: "env" };
+    else official[p] = { key: "", source: null };
+  }
+
+  const custom = new Map<string, CustomConnection>();
+  for (const r of (customRows ?? []) as {
+    id: string;
+    name: string;
+    base_url: string;
+    encrypted_key: string;
+    supports_streaming: boolean;
+  }[]) {
+    custom.set(r.id, {
+      id: r.id,
+      name: r.name,
+      baseURL: r.base_url.replace(/\/+$/, ""),
+      key: decryptSecret(r.encrypted_key) ?? "",
+      supportsStreaming: r.supports_streaming,
+    });
+  }
+  return { official, custom };
+});
+
 interface ModelRow {
   id: string;
+  api_model_id: string;
   label: string;
-  provider: Provider;
+  provider: ProviderKind;
+  custom_provider_id: string | null;
   description: string | null;
   context_window: number;
   max_output_tokens: number;
@@ -35,11 +95,29 @@ interface ModelRow {
   sort_order: number;
 }
 
-function toConfig(r: ModelRow): ModelConfig {
-  return {
+function providerLabel(provider: ProviderKind, customId: string | null, conns: Connections) {
+  if (provider === "custom") return (customId && conns.custom.get(customId)?.name) || "Nhà cung cấp khác";
+  return PROVIDER_LABELS[provider];
+}
+
+/** Toàn bộ model trong bảng ai_models (cả model đang tắt), sắp theo thứ tự hiển thị */
+export const getModelConfigs = cache(async (): Promise<ModelConfig[]> => {
+  const supabase = await createClient();
+  const [{ data }, conns] = await Promise.all([
+    supabase
+      .from("ai_models")
+      .select("*")
+      .order("sort_order", { ascending: true })
+      .order("label", { ascending: true }),
+    getConnections(),
+  ]);
+  return ((data ?? []) as ModelRow[]).map((r) => ({
     id: r.id,
+    apiModelId: r.api_model_id,
     label: r.label,
     provider: r.provider,
+    customProviderId: r.custom_provider_id,
+    providerLabel: providerLabel(r.provider, r.custom_provider_id, conns),
     description: r.description ?? undefined,
     contextWindow: r.context_window,
     maxOutputTokens: r.max_output_tokens,
@@ -50,18 +128,7 @@ function toConfig(r: ModelRow): ModelConfig {
     enabled: r.enabled,
     isDefault: r.is_default,
     sortOrder: r.sort_order,
-  };
-}
-
-/** Toàn bộ model trong bảng ai_models (cả model đang tắt), sắp theo thứ tự hiển thị */
-export const getModelConfigs = cache(async (): Promise<ModelConfig[]> => {
-  const supabase = await createClient();
-  const { data } = await supabase
-    .from("ai_models")
-    .select("*")
-    .order("sort_order", { ascending: true })
-    .order("label", { ascending: true });
-  return ((data ?? []) as ModelRow[]).map(toConfig);
+  }));
 });
 
 export async function getModelConfig(id: string | null | undefined): Promise<ModelConfig | undefined> {
@@ -69,46 +136,36 @@ export async function getModelConfig(id: string | null | undefined): Promise<Mod
   return (await getModelConfigs()).find((m) => m.id === id);
 }
 
-/**
- * API key của từng hãng. Ưu tiên key Chủ nhập trong app (giải mã ở server),
- * nếu không có thì dùng biến môi trường. KHÔNG bao giờ trả về client.
- */
-export const getProviderKeys = cache(async (): Promise<ProviderKeys> => {
-  const supabase = await createClient();
-  const { data } = await supabase.rpc("get_provider_keys");
-  const stored = new Map<string, string>(
-    ((data ?? []) as { provider: string; encrypted_key: string }[]).map((r) => [r.provider, r.encrypted_key]),
-  );
-
-  const result = {} as ProviderKeys;
-  for (const p of PROVIDERS) {
-    const enc = stored.get(p);
-    const appKey = enc ? decryptSecret(enc) : null;
-    const envKey = process.env[PROVIDER_ENV[p]]?.trim() || "";
-    if (appKey) result[p] = { key: appKey, source: "app" };
-    else if (envKey) result[p] = { key: envKey, source: "env" };
-    else result[p] = { key: "", source: null };
-  }
-  return result;
-});
-
-export function getAvailability(model: ModelConfig, keys: ProviderKeys): { available: boolean; reason?: string } {
+export function getAvailability(model: ModelConfig, conns: Connections): { available: boolean; reason?: string } {
   if (!model.enabled) return { available: false, reason: "Model đang tắt" };
-  if (!keys[model.provider].key) return { available: false, reason: "Chưa có API key của hãng này" };
+  if (model.provider === "custom") {
+    const c = model.customProviderId ? conns.custom.get(model.customProviderId) : undefined;
+    if (!c) return { available: false, reason: "Nhà cung cấp đã bị xoá" };
+    if (!c.key) return { available: false, reason: "Không đọc được API key của nhà cung cấp" };
+    return { available: true };
+  }
+  if (!conns.official[model.provider].key) return { available: false, reason: "Chưa có API key của hãng này" };
   return { available: true };
+}
+
+/** Model có trả chữ dần (streaming) không — nhà cung cấp bên thứ 3 có thể không hỗ trợ */
+export function supportsStreaming(model: ModelConfig, conns: Connections) {
+  if (model.provider !== "custom") return true;
+  return Boolean(model.customProviderId && conns.custom.get(model.customProviderId)?.supportsStreaming);
 }
 
 /** Danh sách model gửi xuống client — chỉ có thông tin công khai */
 export async function getPublicModels(): Promise<PublicModel[]> {
-  const [models, keys] = await Promise.all([getModelConfigs(), getProviderKeys()]);
+  const [models, conns] = await Promise.all([getModelConfigs(), getConnections()]);
   return models
     .filter((m) => m.enabled)
     .map((m) => {
-      const a = getAvailability(m, keys);
+      const a = getAvailability(m, conns);
       return {
         id: m.id,
         label: m.label,
         provider: m.provider,
+        providerLabel: m.providerLabel,
         description: m.description,
         vision: m.vision,
         supportsTemperature: m.supportsTemperature,
@@ -126,14 +183,58 @@ export function pickDefaultModelId(models: PublicModel[]): string {
   return preferred?.id ?? models.find((m) => m.available)?.id ?? models[0]?.id ?? "";
 }
 
-export function createLanguageModel(model: ModelConfig, keys: ProviderKeys): LanguageModel {
-  const apiKey = keys[model.provider].key;
+/** Key trong providerMetadata chứa chi phí thật do nhà cung cấp bên thứ 3 trả về (vd Nexrall: charge_usd) */
+export const CUSTOM_METADATA_KEY = "custom";
+
+function readCharge(body: unknown): number | undefined {
+  if (body && typeof body === "object" && "charge_usd" in body) {
+    const v = Number((body as { charge_usd: unknown }).charge_usd);
+    if (Number.isFinite(v) && v >= 0) return v;
+  }
+  return undefined;
+}
+
+export function createLanguageModel(model: ModelConfig, conns: Connections): LanguageModel {
+  if (model.provider === "custom") {
+    const c = model.customProviderId ? conns.custom.get(model.customProviderId) : undefined;
+    if (!c) throw new Error("Nhà cung cấp không tồn tại");
+    return createOpenAICompatible({
+      name: CUSTOM_METADATA_KEY,
+      baseURL: c.baseURL,
+      apiKey: c.key,
+      includeUsage: true,
+      metadataExtractor: {
+        extractMetadata: async ({ parsedBody }) => {
+          const charge = readCharge(parsedBody);
+          return charge === undefined ? undefined : { [CUSTOM_METADATA_KEY]: { chargeUsd: charge } };
+        },
+        createStreamExtractor: () => {
+          let charge: number | undefined;
+          return {
+            processChunk: (chunk: unknown) => {
+              charge = readCharge(chunk) ?? charge;
+            },
+            buildMetadata: () => (charge === undefined ? undefined : { [CUSTOM_METADATA_KEY]: { chargeUsd: charge } }),
+          };
+        },
+      },
+    }).chatModel(model.apiModelId);
+  }
+
+  const apiKey = conns.official[model.provider].key;
   switch (model.provider) {
     case "anthropic":
-      return createAnthropic({ apiKey })(model.id);
+      return createAnthropic({ apiKey })(model.apiModelId);
     case "openai":
-      return createOpenAI({ apiKey })(model.id);
+      return createOpenAI({ apiKey })(model.apiModelId);
     case "google":
-      return createGoogleGenerativeAI({ apiKey })(model.id);
+      return createGoogleGenerativeAI({ apiKey })(model.apiModelId);
   }
+}
+
+/** Đọc chi phí thật (USD) nếu nhà cung cấp trả về */
+export function chargeFromMetadata(metadata: unknown): number | undefined {
+  const m = (metadata as Record<string, { chargeUsd?: unknown } | undefined> | undefined)?.[CUSTOM_METADATA_KEY];
+  const v = Number(m?.chargeUsd);
+  return m && Number.isFinite(v) ? v : undefined;
 }

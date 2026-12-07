@@ -3,16 +3,20 @@ import { createClient } from "@/lib/supabase/server";
 import { isEncryptionConfigured } from "@/lib/crypto";
 import { getModelConfigs, PROVIDER_ENV } from "@/lib/ai/providers";
 import { PROVIDERS } from "@/models.config";
-import { AdminClient, type KeyStatus, type MemberRow } from "./admin-client";
+import { AdminClient, type CustomProviderRow, type KeyStatus, type MemberRow } from "./admin-client";
 import type { Profile } from "@/lib/types";
 
 export default async function AdminPage() {
   await requireAdmin();
   const supabase = await createClient();
 
-  const [models, { data: keyRows }, { data: profiles }, { data: owners }] = await Promise.all([
+  const [models, { data: keyRows }, { data: customRows }, { data: profiles }, { data: owners }] = await Promise.all([
     getModelConfigs(),
     supabase.from("provider_keys").select("provider, key_hint, updated_at"),
+    supabase
+      .from("custom_providers")
+      .select("id, name, base_url, key_hint, supports_streaming, updated_at")
+      .order("created_at", { ascending: true }),
     supabase.from("profiles").select("*").order("created_at", { ascending: true }),
     supabase.from("allowed_emails").select("email").eq("role", "admin"),
   ]);
@@ -30,6 +34,15 @@ export default async function AdminPage() {
     };
   });
 
+  const customProviders: CustomProviderRow[] = (customRows ?? []).map((r) => ({
+    id: r.id as string,
+    name: r.name as string,
+    baseUrl: r.base_url as string,
+    hint: r.key_hint as string,
+    supportsStreaming: r.supports_streaming as boolean,
+    updatedAt: r.updated_at as string,
+  }));
+
   const ownerEmails = new Set((owners ?? []).map((o) => (o.email as string).toLowerCase()));
   const members: MemberRow[] = ((profiles ?? []) as Profile[]).map((p) => ({
     id: p.id,
@@ -42,6 +55,7 @@ export default async function AdminPage() {
   return (
     <AdminClient
       keys={keys}
+      customProviders={customProviders}
       models={models}
       members={members}
       encryptionReady={isEncryptionConfigured()}
