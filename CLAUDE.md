@@ -12,7 +12,7 @@ Next.js App Router + TypeScript strict, Tailwind + shadcn/ui, Vercel AI SDK (@ai
 3. Thư viện prompt có biến {{ten_bien}}; khi chèn thì hiện form điền biến.
 4. File: ảnh gửi dạng vision; PDF/DOCX/TXT trích text phía server. Model không hỗ trợ thì báo rõ.
 5. Xuất kết quả: copy markdown, tải .md và .docx.
-6. Tài khoản: Supabase Auth (email + Google). Ai cũng tự đăng ký được (vai trò member = chỉ dùng). Vai trò admin = "Chủ" (thuannv06022001@gmail.com): quản lý API key, model, chia sẻ trợ lý/prompt, xem thành viên.
+6. Tài khoản: Supabase Auth (email + mật khẩu; có quên mật khẩu và đổi mật khẩu). Ai cũng tự đăng ký được (vai trò member = chỉ dùng). Vai trò admin = "Chủ" (thuannv06022001@gmail.com): quản lý API key, model, chia sẻ trợ lý/prompt, xem thành viên.
 
 ## Quy tắc kỹ thuật
 - Chỉ gọi AI từ server. API key do Chủ nhập trong app (Quản trị → API key), lưu mã hoá AES-256-GCM bằng APP_ENCRYPTION_KEY (env server); env ANTHROPIC_API_KEY… là dự phòng. Key không lộ ra client, không ghi log.
@@ -44,5 +44,6 @@ Trạng thái: Bước 1 → 7 xong. Đã thêm phân quyền 2 cấp (Chủ/Th�
 - **Context dài**: `src/lib/ai/context.ts` ước lượng token; vượt 80% context window → tóm tắt tin cũ vào `conversations.summary`, mốc `summarized_until`.
 - **Tốc độ**: Vercel chạy ở region `hnd1` (Tokyo, `vercel.json`) cho gần Supabase (ap-northeast-1). `getCurrentUser` dùng `getClaims()` (JWT ES256, xác thực tại server, không gọi Auth); `/api/chat` vẫn dùng `getUser()`. Mỗi trang trong `(app)` có `loading.tsx` (skeleton).
 - **Bảo mật**: không dùng service-role key. Mọi truy vấn chạy bằng phiên của user → RLS quyết định. Vai trò: `current_user_role()` = 'admin' nếu email nằm trong `allowed_emails` với role admin, còn lại mọi user đăng nhập là 'member' (đã bỏ trigger whitelist ở 0003). Rate limit qua hàm SQL `check_rate_limit`.
+- **Mật khẩu**: quên mật khẩu = `resetPasswordForEmail` → `/auth/callback?next=/reset-password` (chỉ cho `next` trong danh sách cho phép) → `/reset-password`. Đổi mật khẩu ở `/account` (xác minh mật khẩu cũ bằng `signInWithPassword` rồi `updateUser`). Form dùng chung `src/components/auth/password-form.tsx`. Đã bỏ đăng nhập Google.
 - **File**: trình duyệt upload thẳng lên Supabase Storage bucket `attachments` (thư mục `<user_id>/`), sau đó `/api/files/process` trích text (unpdf, mammoth) và lưu bảng `files`.
 - **DB**: migration trong `supabase/migrations/` — chạy theo thứ tự số.

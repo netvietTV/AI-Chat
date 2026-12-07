@@ -4,6 +4,8 @@ import Image from "next/image";
 const ERRORS: Record<string, string> = {
   not_allowed: "Tài khoản của bạn không truy cập được app. Liên hệ Chủ tài khoản.",
   auth_failed: "Đăng nhập không thành công. Vui lòng thử lại.",
+  reset_expired:
+    "Link đặt lại mật khẩu đã hết hạn hoặc không hợp lệ (cần mở trên cùng trình duyệt đã yêu cầu). Hãy bấm “Quên mật khẩu?” để gửi lại.",
 };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {

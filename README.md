@@ -64,11 +64,12 @@ insert into public.allowed_emails (email, role) values ('ban@congty.vn', 'admin'
    - **Site URL**: `http://localhost:3000` (khi deploy thì đổi thành domain Vercel).
    - **Redirect URLs** → Add: `http://localhost:3000/auth/callback` (sau này thêm `https://<domain>/auth/callback`).
 2. **Đăng nhập bằng email**: mặc định đã bật. Supabase sẽ gửi email xác nhận khi đăng ký. Nếu muốn bỏ bước xác nhận (team nội bộ): **Authentication → Sign In / Providers → Email** → tắt **Confirm email**.
-3. **Đăng nhập Google** (tuỳ chọn):
-   1. Vào <https://console.cloud.google.com> → tạo project → **APIs & Services → OAuth consent screen** → chọn *External*, điền tên app + email → lưu.
-   2. **Credentials → Create credentials → OAuth client ID** → loại *Web application*.
-   3. Ở **Authorized redirect URIs** dán URL callback mà Supabase hiển thị trong **Authentication → Sign In / Providers → Google** (dạng `https://xxxx.supabase.co/auth/v1/callback`).
-   4. Copy **Client ID** và **Client secret** dán vào trang Google provider của Supabase → bật **Enable** → Save.
+3. **Quên mật khẩu / đổi mật khẩu** (đã có sẵn trong app):
+   - Trang đăng nhập có nút **Quên mật khẩu?** → Supabase gửi email chứa link → link mở trang `/reset-password` để đặt mật khẩu mới. Cần mở link **trên cùng trình duyệt** đã bấm gửi.
+   - Đã đăng nhập: bấm biểu tượng 🔑 ở góc dưới thanh bên (trang **Tài khoản**, `/account`) → nhập mật khẩu hiện tại + mật khẩu mới.
+   - Redirect URLs phải có `https://<domain>/**` (hoặc `…/auth/callback`) thì link trong email mới hoạt động.
+   - Email mặc định của Supabase chỉ gửi được ~2 email/giờ; team đông nên cấu hình SMTP riêng (**Authentication → Emails → SMTP Settings**).
+4. App **không dùng đăng nhập Google** (đã bỏ nút). Có thể tắt hẳn ở **Authentication → Sign In / Providers → Google**.
 
 ## 3. Điền biến môi trường
 
@@ -228,7 +229,7 @@ grep -rl "sk-ant-\|ANTHROPIC_API_KEY" .next/static
 | Mở app bị chuyển tới trang “Chưa cấu hình xong” | Chưa có `.env.local` hoặc thiếu biến Supabase. Điền xong phải tắt và chạy lại `npm run dev`. |
 | Đăng nhập email Chủ mà không thấy mục Quản trị | Email trong bảng `allowed_emails` phải **viết thường**, trùng khớp tuyệt đối, role = `admin`. |
 | Quản trị → API key báo “chưa có APP_ENCRYPTION_KEY” | Thêm biến này vào `.env.local` (hoặc Vercel) rồi chạy lại server / Redeploy. |
-| Đăng nhập Google xong quay về lỗi | Kiểm tra Redirect URLs trong Supabase có `…/auth/callback` của đúng domain. |
+| Bấm link quên mật khẩu bị báo “Link … đã hết hạn” | Link chỉ dùng 1 lần, có hạn, và phải mở trên đúng trình duyệt đã yêu cầu. Kiểm tra Redirect URLs có domain của app. Gửi lại link. |
 | Model hiện “Chưa có API key của hãng này” | Chủ vào Quản trị → API key nhập key của hãng đó. |
 | “API key … không hợp lệ” / “hết credit” | Kiểm tra key trên trang của hãng, nạp thêm credit. |
 | “Model … không tồn tại” | Model ID ở Quản trị → Model gõ sai, hoặc tài khoản API chưa có quyền dùng model đó. |

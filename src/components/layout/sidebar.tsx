@@ -8,6 +8,7 @@ import {
   Bot,
   BookText,
   Cpu,
+  KeyRound,
   LogOut,
   MoreHorizontal,
   Pencil,
@@ -223,6 +224,16 @@ export function Sidebar({
           </p>
         </div>
         <ThemeToggle />
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          nativeButton={false}
+          render={<Link href="/account" />}
+          aria-label="Tài khoản / đổi mật khẩu"
+          title="Tài khoản / đổi mật khẩu"
+        >
+          <KeyRound />
+        </Button>
         <form action="/auth/signout" method="post">
           <Button type="submit" variant="ghost" size="icon-sm" aria-label="Đăng xuất" title="Đăng xuất">
             <LogOut />
