@@ -27,7 +27,11 @@ export interface CustomConnection {
   /** "" nếu không giải mã được */
   key: string;
   supportsStreaming: boolean;
+  /** Kiểu gửi ảnh nhà cung cấp chấp nhận */
+  imageFormat: ImageFormat;
 }
+
+export type ImageFormat = "openai" | "anthropic";
 
 export interface Connections {
   official: ProviderKeys;
@@ -65,6 +69,7 @@ export const getConnections = cache(async (): Promise<Connections> => {
     base_url: string;
     encrypted_key: string;
     supports_streaming: boolean;
+    image_format: string | null;
   }[]) {
     custom.set(r.id, {
       id: r.id,
@@ -72,6 +77,7 @@ export const getConnections = cache(async (): Promise<Connections> => {
       baseURL: r.base_url.replace(/\/+$/, ""),
       key: decryptSecret(r.encrypted_key) ?? "",
       supportsStreaming: r.supports_streaming,
+      imageFormat: r.image_format === "anthropic" ? "anthropic" : "openai",
     });
   }
   return { official, custom };
@@ -194,6 +200,30 @@ function readCharge(body: unknown): number | undefined {
   return undefined;
 }
 
+/**
+ * Đổi ảnh dạng OpenAI (image_url) sang dạng Anthropic (image + source) trong body request.
+ * Dùng cho nhà cung cấp chỉ nhận kiểu Anthropic dù endpoint là /chat/completions (vd Nexrall).
+ */
+function toAnthropicImages(body: Record<string, unknown>): Record<string, unknown> {
+  if (!Array.isArray(body.messages)) return body;
+  const messages = body.messages.map((msg: unknown) => {
+    const m = msg as { content?: unknown };
+    if (!Array.isArray(m.content)) return msg;
+    const content = m.content.map((part: unknown) => {
+      const p = part as { type?: string; image_url?: { url?: string } | string };
+      if (p.type !== "image_url") return part;
+      const url = typeof p.image_url === "string" ? p.image_url : p.image_url?.url;
+      if (!url) return part;
+      const match = /^data:([^;,]+);base64,([\s\S]*)$/.exec(url);
+      return match
+        ? { type: "image", source: { type: "base64", media_type: match[1], data: match[2] } }
+        : { type: "image", source: { type: "url", url } };
+    });
+    return { ...m, content };
+  });
+  return { ...body, messages };
+}
+
 export function createLanguageModel(model: ModelConfig, conns: Connections): LanguageModel {
   if (model.provider === "custom") {
     const c = model.customProviderId ? conns.custom.get(model.customProviderId) : undefined;
@@ -203,6 +233,7 @@ export function createLanguageModel(model: ModelConfig, conns: Connections): Lan
       baseURL: c.baseURL,
       apiKey: c.key,
       includeUsage: true,
+      ...(c.imageFormat === "anthropic" ? { transformRequestBody: toAnthropicImages } : {}),
       metadataExtractor: {
         extractMetadata: async ({ parsedBody }) => {
           const charge = readCharge(parsedBody);

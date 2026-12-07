@@ -15,7 +15,7 @@ export default async function AdminPage() {
     supabase.from("provider_keys").select("provider, key_hint, updated_at"),
     supabase
       .from("custom_providers")
-      .select("id, name, base_url, key_hint, supports_streaming, updated_at")
+      .select("id, name, base_url, key_hint, supports_streaming, image_format, updated_at")
       .order("created_at", { ascending: true }),
     supabase.from("profiles").select("*").order("created_at", { ascending: true }),
     supabase.from("allowed_emails").select("email").eq("role", "admin"),
@@ -40,6 +40,7 @@ export default async function AdminPage() {
     baseUrl: r.base_url as string,
     hint: r.key_hint as string,
     supportsStreaming: r.supports_streaming as boolean,
+    imageFormat: r.image_format === "anthropic" ? "anthropic" : "openai",
     updatedAt: r.updated_at as string,
   }));
 

@@ -78,6 +78,7 @@ const customProviderSchema = z.object({
     .transform((u) => u.replace(/\/+$/, "").replace(/\/chat\/completions$/, "")),
   apiKey: z.string().trim().max(500).default(""),
   supportsStreaming: z.boolean(),
+  imageFormat: z.enum(["openai", "anthropic"]).default("openai"),
 });
 
 export type CustomProviderInput = z.input<typeof customProviderSchema>;
@@ -87,7 +88,7 @@ export async function saveCustomProvider(input: CustomProviderInput): Promise<Re
   if (!ctx) return { ok: false, error: NOT_OWNER };
   const parsed = customProviderSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? "Dữ liệu không hợp lệ." };
-  const { id, name, baseUrl, apiKey, supportsStreaming } = parsed.data;
+  const { id, name, baseUrl, apiKey, supportsStreaming, imageFormat } = parsed.data;
 
   if (!id && !apiKey) return { ok: false, error: "Nhập API key." };
   if (apiKey && (apiKey.length < 10 || /\s/.test(apiKey))) {
@@ -101,6 +102,7 @@ export async function saveCustomProvider(input: CustomProviderInput): Promise<Re
     name,
     base_url: baseUrl,
     supports_streaming: supportsStreaming,
+    image_format: imageFormat,
     ...(apiKey ? { encrypted_key: encryptSecret(apiKey), key_hint: apiKey.slice(-4) } : {}),
   };
   const { error } = id

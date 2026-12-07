@@ -45,6 +45,7 @@ export interface CustomProviderRow {
   baseUrl: string;
   hint: string;
   supportsStreaming: boolean;
+  imageFormat: "openai" | "anthropic";
   updatedAt: string;
 }
 
@@ -230,7 +231,10 @@ function CustomProvidersSection({
           variant="outline"
           disabled={!encryptionReady}
           onClick={() =>
-            setEditing({ id: null, value: { name: "", baseUrl: "", apiKey: "", supportsStreaming: false } })
+            setEditing({
+              id: null,
+              value: { name: "", baseUrl: "", apiKey: "", supportsStreaming: false, imageFormat: "openai" },
+            })
           }
         >
           <Plus />
@@ -260,7 +264,13 @@ function CustomProvidersSection({
                     onClick={() =>
                       setEditing({
                         id: p.id,
-                        value: { name: p.name, baseUrl: p.baseUrl, apiKey: "", supportsStreaming: p.supportsStreaming },
+                        value: {
+                          name: p.name,
+                          baseUrl: p.baseUrl,
+                          apiKey: "",
+                          supportsStreaming: p.supportsStreaming,
+                          imageFormat: p.imageFormat,
+                        },
                       })
                     }
                   >
@@ -289,7 +299,8 @@ function CustomProvidersSection({
                 <span className="text-emerald-700 dark:text-emerald-400">Key ••••{p.hint}</span>
                 <span className="text-muted-foreground">
                   {" "}
-                  · {p.supportsStreaming ? "Có streaming" : "Không streaming"} · {dateFmt.format(new Date(p.updatedAt))}
+                  · {p.supportsStreaming ? "Có streaming" : "Không streaming"} · Ảnh kiểu{" "}
+                  {p.imageFormat === "anthropic" ? "Anthropic" : "OpenAI"} · {dateFmt.format(new Date(p.updatedAt))}
                 </span>
               </p>
             </div>
@@ -363,6 +374,16 @@ function CustomProviderDialog({
             onChange={(v) => set("supportsStreaming", v)}
             label="Hỗ trợ streaming (chữ chạy dần) — Nexrall hiện chưa hỗ trợ: tắt"
           />
+          <Field label="Kiểu gửi ảnh">
+            <select
+              value={f.imageFormat ?? "openai"}
+              onChange={(e) => set("imageFormat", e.target.value as "openai" | "anthropic")}
+              className={selectClass}
+            >
+              <option value="openai">Kiểu OpenAI (image_url) — chuẩn phổ biến</option>
+              <option value="anthropic">Kiểu Anthropic (image + source) — Nexrall dùng kiểu này</option>
+            </select>
+          </Field>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               Huỷ

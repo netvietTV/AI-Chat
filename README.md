@@ -41,7 +41,7 @@ npm install
 2. Mở file [supabase/migrations/0001_init.sql](supabase/migrations/0001_init.sql), copy **toàn bộ**, dán vào, bấm **Run**. Thấy `Success` là được.
 3. Tạo query mới, làm tương tự với [supabase/migrations/0002_seed.sql](supabase/migrations/0002_seed.sql) (4 trợ lý kịch bản + 3 prompt mẫu).
 4. Tiếp tục với [supabase/migrations/0003_open_signup_keys_models.sql](supabase/migrations/0003_open_signup_keys_models.sql) (mở đăng ký tự do, bảng API key và bảng model).
-5. Rồi [supabase/migrations/0004_custom_providers.sql](supabase/migrations/0004_custom_providers.sql) (nhà cung cấp bên thứ 3 như Nexrall).
+5. Rồi [supabase/migrations/0004_custom_providers.sql](supabase/migrations/0004_custom_providers.sql) (nhà cung cấp bên thứ 3 như Nexrall) và [0005_custom_provider_image_format.sql](supabase/migrations/0005_custom_provider_image_format.sql) (kiểu gửi ảnh).
 
 ### 2.3 Đặt tài khoản Chủ (BẮT BUỘC)
 App có 2 cấp quyền:
@@ -128,7 +128,7 @@ Bên trung gian có API kiểu OpenAI (`POST <Base URL>/chat/completions`). **Qu
 Sau đó vào tab **Model → Thêm model**, ô *Nhà cung cấp* chọn tên vừa tạo, *Model ID* điền đúng tên model của họ (VD `claude-haiku-5-5`).
 Nếu nhà cung cấp trả chi phí thật mỗi lần gọi (Nexrall: `charge_usd`) thì app dùng số đó; không có thì tính theo giá bạn điền.
 
-> Nexrall hiện báo lỗi khi gửi ảnh, nên model qua Nexrall đang để tắt *Nhận ảnh*.
+- **Kiểu gửi ảnh**: Nexrall chỉ nhận ảnh dạng Anthropic (`"type": "image"`) dù endpoint là kiểu OpenAI → chọn *Kiểu Anthropic*. Nhà cung cấp khác thường dùng *Kiểu OpenAI*. Chọn sai thì model báo lỗi hoặc trả lời như không thấy ảnh.
 
 ### Thêm / đặt tên model — trong app
 **Quản trị → Model → Thêm model**, điền:
