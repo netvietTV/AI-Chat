@@ -186,7 +186,7 @@ function AssistantCard({
       </div>
       <p className="mt-3 line-clamp-3 flex-1 text-sm text-muted-foreground">{a.description || "Không có mô tả."}</p>
       <div className="mt-4 flex items-center gap-1">
-        <Button size="sm" className="flex-1" render={<Link href={`/?assistant=${a.id}`} />}>
+        <Button size="sm" className="flex-1" nativeButton={false} render={<Link href={`/?assistant=${a.id}`} />}>
           <MessageSquarePlus />
           Bắt đầu chat
         </Button>
