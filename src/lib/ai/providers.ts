@@ -7,7 +7,14 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { LanguageModel } from "ai";
 import { createClient } from "@/lib/supabase/server";
 import { decryptSecret } from "@/lib/crypto";
-import { PROVIDER_LABELS, PROVIDERS, type ModelConfig, type Provider, type ProviderKind } from "@/models.config";
+import {
+  PROVIDER_LABELS,
+  PROVIDERS,
+  type ConnectionKind,
+  type ModelConfig,
+  type Provider,
+  type ProviderKind,
+} from "@/models.config";
 import type { PublicModel } from "@/lib/types";
 
 /** Biến môi trường dự phòng cho API key (dùng khi Chủ chưa nhập key trong trang Quản trị) */
@@ -23,6 +30,10 @@ export type ProviderKeys = Record<Provider, { key: string; source: KeySource }>;
 export interface CustomConnection {
   id: string;
   name: string;
+  kind: ConnectionKind;
+  /** null = kết nối chung của Chủ */
+  ownerId: string | null;
+  /** "" với hãng chính thức */
   baseURL: string;
   /** "" nếu không giải mã được */
   key: string;
@@ -66,7 +77,9 @@ export const getConnections = cache(async (): Promise<Connections> => {
   for (const r of (customRows ?? []) as {
     id: string;
     name: string;
-    base_url: string;
+    kind: ConnectionKind;
+    owner_id: string | null;
+    base_url: string | null;
     encrypted_key: string;
     supports_streaming: boolean;
     image_format: string | null;
@@ -74,7 +87,9 @@ export const getConnections = cache(async (): Promise<Connections> => {
     custom.set(r.id, {
       id: r.id,
       name: r.name,
-      baseURL: r.base_url.replace(/\/+$/, ""),
+      kind: r.kind,
+      ownerId: r.owner_id,
+      baseURL: (r.base_url ?? "").replace(/\/+$/, ""),
       key: decryptSecret(r.encrypted_key) ?? "",
       supportsStreaming: r.supports_streaming,
       imageFormat: r.image_format === "anthropic" ? "anthropic" : "openai",
@@ -89,6 +104,7 @@ interface ModelRow {
   label: string;
   provider: ProviderKind;
   custom_provider_id: string | null;
+  owner_id: string | null;
   description: string | null;
   context_window: number;
   max_output_tokens: number;
@@ -102,8 +118,10 @@ interface ModelRow {
 }
 
 function providerLabel(provider: ProviderKind, customId: string | null, conns: Connections) {
-  if (provider === "custom") return (customId && conns.custom.get(customId)?.name) || "Nhà cung cấp khác";
-  return PROVIDER_LABELS[provider];
+  if (provider !== "custom") return PROVIDER_LABELS[provider];
+  const c = customId ? conns.custom.get(customId) : undefined;
+  if (!c) return "Nhà cung cấp khác";
+  return c.ownerId ? `${c.name} (riêng)` : c.name;
 }
 
 /** Toàn bộ model trong bảng ai_models (cả model đang tắt), sắp theo thứ tự hiển thị */
@@ -123,6 +141,7 @@ export const getModelConfigs = cache(async (): Promise<ModelConfig[]> => {
     label: r.label,
     provider: r.provider,
     customProviderId: r.custom_provider_id,
+    ownerId: r.owner_id,
     providerLabel: providerLabel(r.provider, r.custom_provider_id, conns),
     description: r.description ?? undefined,
     contextWindow: r.context_window,
@@ -157,7 +176,9 @@ export function getAvailability(model: ModelConfig, conns: Connections): { avail
 /** Model có trả chữ dần (streaming) không — nhà cung cấp bên thứ 3 có thể không hỗ trợ */
 export function supportsStreaming(model: ModelConfig, conns: Connections) {
   if (model.provider !== "custom") return true;
-  return Boolean(model.customProviderId && conns.custom.get(model.customProviderId)?.supportsStreaming);
+  const c = model.customProviderId ? conns.custom.get(model.customProviderId) : undefined;
+  if (!c) return true;
+  return c.kind !== "openai_compatible" || c.supportsStreaming;
 }
 
 /** Danh sách model gửi xuống client — chỉ có thông tin công khai */
@@ -172,6 +193,7 @@ export async function getPublicModels(): Promise<PublicModel[]> {
         label: m.label,
         provider: m.provider,
         providerLabel: m.providerLabel,
+        personal: m.ownerId !== null,
         description: m.description,
         vision: m.vision,
         supportsTemperature: m.supportsTemperature,
@@ -228,6 +250,9 @@ export function createLanguageModel(model: ModelConfig, conns: Connections): Lan
   if (model.provider === "custom") {
     const c = model.customProviderId ? conns.custom.get(model.customProviderId) : undefined;
     if (!c) throw new Error("Nhà cung cấp không tồn tại");
+    if (c.kind === "anthropic") return createAnthropic({ apiKey: c.key })(model.apiModelId);
+    if (c.kind === "openai") return createOpenAI({ apiKey: c.key })(model.apiModelId);
+    if (c.kind === "google") return createGoogleGenerativeAI({ apiKey: c.key })(model.apiModelId);
     return createOpenAICompatible({
       name: CUSTOM_METADATA_KEY,
       baseURL: c.baseURL,

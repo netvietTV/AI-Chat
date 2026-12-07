@@ -41,7 +41,7 @@ npm install
 2. Mở file [supabase/migrations/0001_init.sql](supabase/migrations/0001_init.sql), copy **toàn bộ**, dán vào, bấm **Run**. Thấy `Success` là được.
 3. Tạo query mới, làm tương tự với [supabase/migrations/0002_seed.sql](supabase/migrations/0002_seed.sql) (4 trợ lý kịch bản + 3 prompt mẫu).
 4. Tiếp tục với [supabase/migrations/0003_open_signup_keys_models.sql](supabase/migrations/0003_open_signup_keys_models.sql) (mở đăng ký tự do, bảng API key và bảng model).
-5. Rồi [supabase/migrations/0004_custom_providers.sql](supabase/migrations/0004_custom_providers.sql) (nhà cung cấp bên thứ 3 như Nexrall) và [0005_custom_provider_image_format.sql](supabase/migrations/0005_custom_provider_image_format.sql) (kiểu gửi ảnh).
+5. Rồi [supabase/migrations/0004_custom_providers.sql](supabase/migrations/0004_custom_providers.sql) (nhà cung cấp bên thứ 3 như Nexrall) và [0005_custom_provider_image_format.sql](supabase/migrations/0005_custom_provider_image_format.sql) (kiểu gửi ảnh), [0006_personal_ai.sql](supabase/migrations/0006_personal_ai.sql) (API key + model riêng cho từng người).
 
 ### 2.3 Đặt tài khoản Chủ (BẮT BUỘC)
 App có 2 cấp quyền:
@@ -49,7 +49,7 @@ App có 2 cấp quyền:
 | Vai trò | Được làm gì |
 |---|---|
 | **Chủ** | Mọi thứ của Thành viên + nhập API key, thêm/đặt tên/bật tắt model, chia sẻ trợ lý & prompt cho cả team, xem danh sách thành viên |
-| **Thành viên** | Ai cũng tự đăng ký được. Chat, dùng trợ lý/prompt chung, tạo trợ lý/prompt riêng |
+| **Thành viên** | Ai cũng tự đăng ký được. Chat, dùng trợ lý/prompt chung, tạo trợ lý/prompt riêng, tự thêm API key + model **riêng** ở trang **AI của tôi** |
 
 Chạy trong SQL Editor (đổi thành email của bạn, **viết thường**) — **trước khi** chia sẻ link app cho người khác:
 
@@ -130,6 +130,13 @@ Nếu nhà cung cấp trả chi phí thật mỗi lần gọi (Nexrall: `charge_
 
 - **Kiểu gửi ảnh**: Nexrall chỉ nhận ảnh dạng Anthropic (`"type": "image"`) dù endpoint là kiểu OpenAI → chọn *Kiểu Anthropic*. Nhà cung cấp khác thường dùng *Kiểu OpenAI*. Chọn sai thì model báo lỗi hoặc trả lời như không thấy ảnh.
 
+### API key + model riêng của từng người — trang **AI của tôi**
+Mọi người (kể cả Chủ) vào sidebar **AI của tôi**:
+1. **Thêm nhà cung cấp**: chọn *Loại* — Anthropic / OpenAI / Google (chỉ cần dán key) hoặc *Bên thứ 3* (thêm Base URL, streaming, kiểu gửi ảnh như Nexrall) → dán API key → Lưu.
+2. **Thêm model**: chọn nhà cung cấp vừa tạo, điền Model ID + tên hiển thị.
+
+Model riêng hiện trong menu chọn model với nhóm *“Tên (riêng)”*, **chỉ người đó thấy** và **tính tiền vào key của họ**. Model chung của Chủ vẫn dùng bình thường. Model riêng chỉ được dùng key riêng của chính người đó (không dùng được key chung của Chủ) — database chặn việc này.
+
 ### Thêm / đặt tên model — trong app
 **Quản trị → Model → Thêm model**, điền:
 - **Tên hiển thị**: đặt tuỳ ý (VD “Claude viết kịch bản”) — thành viên thấy tên này.
@@ -201,7 +208,8 @@ Làm lần lượt — mục nào không đúng như mô tả thì chụp màn h
 - **Không dùng `service_role` key**: mọi truy vấn chạy bằng phiên đăng nhập của chính user → **RLS** của Postgres quyết định ai thấy gì:
   - Hội thoại, tin nhắn, file: chỉ chủ sở hữu.
   - Trợ lý, prompt: thấy cái của mình + cái được chia sẻ; chỉ **Chủ** được chia sẻ/sửa đồ chia sẻ.
-  - Model (`ai_models`): ai đăng nhập cũng đọc được; chỉ Chủ thêm/sửa/xoá. API key (`provider_keys`), danh sách Chủ (`allowed_emails`): chỉ Chủ.
+  - Model (`ai_models`) và nhà cung cấp (`custom_providers`): `owner_id` rỗng = dùng chung (mọi người đọc model, chỉ Chủ sửa); có `owner_id` = riêng của người đó (chỉ họ thấy/sửa). Model riêng bắt buộc dùng kết nối riêng của cùng người. Key luôn là bản mã; hàm `get_custom_provider_secrets` chỉ trả kết nối chung + của chính mình.
+  - API key hãng dùng chung (`provider_keys`), danh sách Chủ (`allowed_emails`): chỉ Chủ.
   - File đính kèm: bucket Storage riêng tư, mỗi user chỉ đọc/ghi thư mục `<user_id>/` của mình; xem file qua link ký tạm 10 phút.
 - **Đăng ký tự do**: ai cũng tạo được tài khoản Thành viên; quyền Chủ chỉ có khi email nằm trong `allowed_emails` với role `admin` (chỉ thêm được bằng SQL Editor hoặc bởi chính Chủ).
 - **Rate limit** `/api/chat` theo từng user (mặc định 20 tin/phút) bằng hàm SQL `check_rate_limit`, không vượt được bằng cách mở nhiều tab.

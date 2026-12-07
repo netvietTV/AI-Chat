@@ -3,19 +3,20 @@ import { createClient } from "@/lib/supabase/server";
 import { isEncryptionConfigured } from "@/lib/crypto";
 import { getModelConfigs, PROVIDER_ENV } from "@/lib/ai/providers";
 import { PROVIDERS } from "@/models.config";
-import { AdminClient, type CustomProviderRow, type KeyStatus, type MemberRow } from "./admin-client";
+import { AdminClient, type ConnectionRow, type KeyStatus, type MemberRow } from "./admin-client";
 import type { Profile } from "@/lib/types";
 
 export default async function AdminPage() {
   await requireAdmin();
   const supabase = await createClient();
 
-  const [models, { data: keyRows }, { data: customRows }, { data: profiles }, { data: owners }] = await Promise.all([
+  const [allModels, { data: keyRows }, { data: customRows }, { data: profiles }, { data: owners }] = await Promise.all([
     getModelConfigs(),
     supabase.from("provider_keys").select("provider, key_hint, updated_at"),
     supabase
       .from("custom_providers")
-      .select("id, name, base_url, key_hint, supports_streaming, image_format, updated_at")
+      .select("id, name, kind, base_url, key_hint, supports_streaming, image_format, updated_at")
+      .is("owner_id", null)
       .order("created_at", { ascending: true }),
     supabase.from("profiles").select("*").order("created_at", { ascending: true }),
     supabase.from("allowed_emails").select("email").eq("role", "admin"),
@@ -34,10 +35,13 @@ export default async function AdminPage() {
     };
   });
 
-  const customProviders: CustomProviderRow[] = (customRows ?? []).map((r) => ({
+  // Trang Quản trị chỉ quản lý đồ dùng chung (model/nhà cung cấp riêng của Chủ nằm ở trang "AI của tôi")
+  const models = allModels.filter((m) => m.ownerId === null);
+  const connections: ConnectionRow[] = (customRows ?? []).map((r) => ({
     id: r.id as string,
     name: r.name as string,
-    baseUrl: r.base_url as string,
+    kind: r.kind as ConnectionRow["kind"],
+    baseUrl: (r.base_url as string | null) ?? null,
     hint: r.key_hint as string,
     supportsStreaming: r.supports_streaming as boolean,
     imageFormat: r.image_format === "anthropic" ? "anthropic" : "openai",
@@ -56,7 +60,7 @@ export default async function AdminPage() {
   return (
     <AdminClient
       keys={keys}
-      customProviders={customProviders}
+      connections={connections}
       models={models}
       members={members}
       encryptionReady={isEncryptionConfigured()}

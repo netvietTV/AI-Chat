@@ -11,8 +11,17 @@
 /** 3 hãng chính thức (key nhập ở Quản trị → API key) */
 export const PROVIDERS = ["anthropic", "openai", "google"] as const;
 export type Provider = (typeof PROVIDERS)[number];
-/** "custom" = nhà cung cấp bên thứ 3 có API kiểu OpenAI (Base URL + key riêng) */
+/** "custom" = model chạy qua một "kết nối" trong bảng custom_providers (bên thứ 3 hoặc key riêng của user) */
 export type ProviderKind = Provider | "custom";
+/** Loại kết nối: bên thứ 3 kiểu OpenAI (cần Base URL) hoặc hãng chính thức */
+export const CONNECTION_KINDS = ["openai_compatible", "anthropic", "openai", "google"] as const;
+export type ConnectionKind = (typeof CONNECTION_KINDS)[number];
+export const CONNECTION_KIND_LABELS: Record<ConnectionKind, string> = {
+  openai_compatible: "Bên thứ 3 (API kiểu OpenAI)",
+  anthropic: "Anthropic (Claude)",
+  openai: "OpenAI (GPT)",
+  google: "Google (Gemini)",
+};
 
 export interface ModelConfig {
   /** ID trong app (không đổi, lưu trong lịch sử tin nhắn) */
@@ -24,6 +33,8 @@ export interface ModelConfig {
   provider: ProviderKind;
   /** Chỉ có khi provider = "custom" */
   customProviderId: string | null;
+  /** null = model chung của team; có giá trị = model riêng của user đó */
+  ownerId: string | null;
   /** Tên nhà cung cấp hiển thị (VD "Anthropic (Claude)", "Nexrall") */
   providerLabel: string;
   /** Số token tối đa của context window */

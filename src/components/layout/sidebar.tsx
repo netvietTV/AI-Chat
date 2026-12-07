@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import {
   Bot,
   BookText,
+  Cpu,
   LogOut,
   MoreHorizontal,
   Pencil,
@@ -120,6 +121,7 @@ export function Sidebar({
   const navItems = [
     { href: "/assistants", label: "Trợ lý", icon: Bot },
     { href: "/prompts", label: "Thư viện prompt", icon: BookText },
+    { href: "/my-ai", label: "AI của tôi", icon: Cpu },
     ...(user.role === "admin" ? [{ href: "/admin", label: "Quản trị", icon: ShieldCheck }] : []),
   ];
 

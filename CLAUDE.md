@@ -34,7 +34,7 @@ Bố cục kiểu ChatGPT/Claude, tiếng Việt, responsive, dark/light mode. M
 
 ## Ghi chú kỹ thuật (dành cho AI khi mở phiên mới)
 
-Trạng thái: Bước 1 → 7 xong. Đã thêm phân quyền 2 cấp (Chủ/Thành viên), đăng ký tự do, quản lý API key + model trong app (migration 0003). Thêm nhà cung cấp bên thứ 3 kiểu OpenAI (bảng `custom_providers`, migration 0004) — đang dùng Nexrall (`https://api.nexrall.com/api/v1`, KHÔNG có streaming, ảnh phải gửi kiểu Anthropic → `custom_providers.image_format = 'anthropic'`, app đổi body bằng `transformRequestBody`; trả `charge_usd`). Supabase project đã chạy đủ 0001–0005.
+Trạng thái: Bước 1 → 7 xong. Đã thêm phân quyền 2 cấp (Chủ/Thành viên), đăng ký tự do, quản lý API key + model trong app (migration 0003). Thêm nhà cung cấp bên thứ 3 kiểu OpenAI (bảng `custom_providers`, migration 0004) — đang dùng Nexrall (`https://api.nexrall.com/api/v1`, KHÔNG có streaming, ảnh phải gửi kiểu Anthropic → `custom_providers.image_format = 'anthropic'`, app đổi body bằng `transformRequestBody`; trả `charge_usd`). Bước tiếp: mỗi user tự thêm key + model riêng ở trang `/my-ai` (migration 0006: `owner_id` trên `custom_providers` và `ai_models`, `custom_providers.kind` = openai_compatible|anthropic|openai|google). Server actions kết nối/model ở `src/app/actions/ai-config.ts` (scope shared|personal); UI dùng chung ở `src/components/ai-settings/`. Supabase project đã chạy đủ 0001–0006.
 
 - **Next.js 16**: `middleware` đổi tên thành `src/proxy.ts`. `params`/`searchParams` là Promise. Đã TẮT `cacheComponents` vì toàn bộ app phụ thuộc cookie đăng nhập. Đọc `node_modules/next/dist/docs/` trước khi dùng API lạ.
 - **AI SDK v7**: dùng `instructions` (không phải `system`), đọc `result.stream` (không phải `fullStream`).

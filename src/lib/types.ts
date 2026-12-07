@@ -88,6 +88,8 @@ export interface PublicModel {
   provider: "anthropic" | "openai" | "google" | "custom";
   /** Tên nhà cung cấp để nhóm trong menu chọn model */
   providerLabel: string;
+  /** Model riêng của user hiện tại (dùng key của chính họ) */
+  personal: boolean;
   description?: string;
   vision: boolean;
   supportsTemperature: boolean;
