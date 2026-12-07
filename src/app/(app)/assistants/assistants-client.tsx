@@ -21,7 +21,6 @@ import {
 import { useApp } from "@/components/layout/app-context";
 import { PageHeader } from "@/components/page-header";
 import { deleteAssistant, saveAssistant } from "@/app/actions/assistants";
-import { getModel } from "@/models.config";
 import type { Assistant } from "@/lib/types";
 
 const EMPTY: Omit<Assistant, "id" | "owner_id" | "created_at" | "updated_at"> = {
@@ -174,7 +173,8 @@ function AssistantCard({
   onEdit: () => void;
   onDelete: () => void;
 }) {
-  const modelLabel = getModel(a.default_model)?.label;
+  const { models } = useApp();
+  const modelLabel = models.find((m) => m.id === a.default_model)?.label;
   return (
     <div className="flex flex-col rounded-2xl border bg-card p-5 transition-shadow hover:shadow-md">
       <div className="flex items-start gap-3">
@@ -230,7 +230,7 @@ function AssistantEditor({
   const [pending, startTransition] = useTransition();
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
 
-  const selectedModel = getModel(form.default_model);
+  const selectedModel = models.find((m) => m.id === form.default_model);
   const temperatureIgnored = selectedModel ? !selectedModel.supportsTemperature : false;
 
   function submit(e: React.FormEvent) {

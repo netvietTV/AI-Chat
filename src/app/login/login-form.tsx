@@ -14,7 +14,7 @@ type Mode = "signin" | "signup";
 function translateAuthError(message: string) {
   const m = message.toLowerCase();
   if (m.includes("database error") || m.includes("email_not_allowed"))
-    return "Email này chưa được cấp quyền. Liên hệ admin để được thêm vào danh sách.";
+    return "Không tạo được tài khoản với email này. Thử lại hoặc liên hệ Chủ tài khoản.";
   if (m.includes("invalid login credentials")) return "Email hoặc mật khẩu không đúng.";
   if (m.includes("email not confirmed")) return "Bạn chưa xác nhận email. Kiểm tra hộp thư (cả mục Spam).";
   if (m.includes("already registered")) return "Email này đã có tài khoản — hãy chuyển sang Đăng nhập.";

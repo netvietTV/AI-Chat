@@ -1,9 +1,8 @@
 import "server-only";
-import { generateText, type ModelMessage, type UserContent } from "ai";
+import { generateText, type LanguageModel, type ModelMessage, type UserContent } from "ai";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ModelConfig } from "@/models.config";
 import type { Attachment } from "@/lib/types";
-import { getLanguageModel } from "./providers";
 
 /** Số tin gần nhất luôn giữ nguyên văn khi tóm tắt */
 const KEEP_RECENT = 6;
@@ -131,6 +130,8 @@ export async function manageContext(opts: {
   supabase: SupabaseClient;
   conversationId: string;
   model: ModelConfig;
+  /** Model đã gắn API key, dùng cho lượt tóm tắt */
+  languageModel: LanguageModel;
   systemPrompt: string;
   summary: string | null;
   history: HistoryMessage[];
@@ -162,7 +163,7 @@ export async function manageContext(opts: {
 
     try {
       const result = await generateText({
-        model: getLanguageModel(model),
+        model: opts.languageModel,
         maxRetries: 1,
         maxOutputTokens: 4000,
         abortSignal: opts.abortSignal,

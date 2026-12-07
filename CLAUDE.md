@@ -12,11 +12,11 @@ Next.js App Router + TypeScript strict, Tailwind + shadcn/ui, Vercel AI SDK (@ai
 3. Thư viện prompt có biến {{ten_bien}}; khi chèn thì hiện form điền biến.
 4. File: ảnh gửi dạng vision; PDF/DOCX/TXT trích text phía server. Model không hỗ trợ thì báo rõ.
 5. Xuất kết quả: copy markdown, tải .md và .docx.
-6. Tài khoản: Supabase Auth (email + Google), chỉ email trong whitelist được vào; vai trò admin/member.
+6. Tài khoản: Supabase Auth (email + Google). Ai cũng tự đăng ký được (vai trò member = chỉ dùng). Vai trò admin = "Chủ" (thuannv06022001@gmail.com): quản lý API key, model, chia sẻ trợ lý/prompt, xem thành viên.
 
 ## Quy tắc kỹ thuật
-- Chỉ gọi AI từ server. API key chỉ nằm trong env server, không lộ ra client, không ghi log.
-- Mọi model khai báo trong 1 file models.config.ts (id, tên hiển thị, provider, context window, giá input/output per 1M token, hỗ trợ vision, bật/tắt). Model ID để placeholder, tôi tự điền.
+- Chỉ gọi AI từ server. API key do Chủ nhập trong app (Quản trị → API key), lưu mã hoá AES-256-GCM bằng APP_ENCRYPTION_KEY (env server); env ANTHROPIC_API_KEY… là dự phòng. Key không lộ ra client, không ghi log.
+- Model lưu trong bảng `ai_models`, Chủ quản lý trong Quản trị → Model (id, tên hiển thị, provider, context window, giá input/output per 1M token, vision, temperature, bật/tắt, mặc định). `models.config.ts` chỉ còn kiểu dữ liệu + calcCostUsd.
 - Hội thoại vượt ~80% context window thì tóm tắt tin cũ, giữ tin gần nhất.
 - Lỗi provider (sai key, hết quota, rate limit, sai model) hiển thị thông báo tiếng Việt dễ hiểu; retry 1 lần với lỗi 429/5xx.
 - Validate input bằng zod; rate limit /api/chat theo user; RLS: user chỉ thấy dữ liệu của mình và tài nguyên được chia sẻ.
@@ -34,14 +34,14 @@ Bố cục kiểu ChatGPT/Claude, tiếng Việt, responsive, dark/light mode. M
 
 ## Ghi chú kỹ thuật (dành cho AI khi mở phiên mới)
 
-Trạng thái: Bước 1 → 6 đã code xong, Bước 7 đã rà soát bảo mật + viết hướng dẫn deploy trong README.
+Trạng thái: Bước 1 → 7 xong. Đã thêm phân quyền 2 cấp (Chủ/Thành viên), đăng ký tự do, quản lý API key + model trong app (migration 0003). Supabase project đã chạy đủ 0001–0003.
 
 - **Next.js 16**: `middleware` đổi tên thành `src/proxy.ts`. `params`/`searchParams` là Promise. Đã TẮT `cacheComponents` vì toàn bộ app phụ thuộc cookie đăng nhập. Đọc `node_modules/next/dist/docs/` trước khi dùng API lạ.
 - **AI SDK v7**: dùng `instructions` (không phải `system`), đọc `result.stream` (không phải `fullStream`).
 - **shadcn/ui style base-nova** dùng Base UI (`@base-ui/react`), không phải Radix: dùng prop `render={<Button/>}` thay cho `asChild`. Form dùng `<select>` native cho chắc.
-- **Model**: khai báo trong `src/models.config.ts`. Claude 5.x KHÔNG nhận `temperature` (API trả lỗi 400) → cờ `supportsTemperature: false`. Model có `id` bắt đầu bằng `REPLACE_` coi như chưa cấu hình và bị ẩn khỏi danh sách chọn.
+- **Model**: bảng `ai_models`, đọc qua `getModelConfigs()` trong `src/lib/ai/providers.ts`. Claude 5.x KHÔNG nhận `temperature` (API trả lỗi 400) → `supports_temperature = false`. Key: `getProviderKeys()` (RPC `get_provider_keys` trả bản mã → `decryptSecret`, fallback env); `createLanguageModel(cfg, keys)`.
 - **Luồng chat**: `/api/chat` trả NDJSON (`meta` → `text`… → `done` | `error`). Server tự ghi tin user/assistant vào DB, tính token + chi phí. Stop = client abort → server lưu phần đã sinh với `status = 'stopped'`.
 - **Context dài**: `src/lib/ai/context.ts` ước lượng token; vượt 80% context window → tóm tắt tin cũ vào `conversations.summary`, mốc `summarized_until`.
-- **Bảo mật**: không dùng service-role key. Mọi truy vấn chạy bằng phiên của user → RLS quyết định. Whitelist ở bảng `allowed_emails` (nguồn duy nhất cho vai trò), trigger `enforce_email_whitelist` chặn đăng ký email lạ. Rate limit qua hàm SQL `check_rate_limit`.
+- **Bảo mật**: không dùng service-role key. Mọi truy vấn chạy bằng phiên của user → RLS quyết định. Vai trò: `current_user_role()` = 'admin' nếu email nằm trong `allowed_emails` với role admin, còn lại mọi user đăng nhập là 'member' (đã bỏ trigger whitelist ở 0003). Rate limit qua hàm SQL `check_rate_limit`.
 - **File**: trình duyệt upload thẳng lên Supabase Storage bucket `attachments` (thư mục `<user_id>/`), sau đó `/api/files/process` trích text (unpdf, mammoth) và lưu bảng `files`.
 - **DB**: migration trong `supabase/migrations/` — chạy theo thứ tự số.

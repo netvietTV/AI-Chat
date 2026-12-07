@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { CurrentUser, Role } from "@/lib/types";
 
 /**
- * Lấy user hiện tại (đã xác thực với Supabase Auth + còn trong whitelist).
+ * Lấy user hiện tại (đã xác thực với Supabase Auth).
  * Trả null nếu chưa đăng nhập hoặc không có quyền.
  */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
@@ -33,7 +33,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   };
 });
 
-/** Dùng trong page/layout: bắt buộc đăng nhập + nằm trong whitelist */
+/** Dùng trong page/layout: bắt buộc đăng nhập */
 export async function requireUser(): Promise<CurrentUser> {
   const supabase = await createClient();
   const {

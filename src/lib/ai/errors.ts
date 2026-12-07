@@ -28,20 +28,20 @@ export function toVietnameseError(error: unknown, model: ModelConfig): string {
   const provider = PROVIDER_LABELS[model.provider];
 
   if (LoadAPIKeyError.isInstance(error)) {
-    return `Chưa cấu hình API key cho ${provider}. Báo admin điền key vào biến môi trường.`;
+    return `Chưa cấu hình API key cho ${provider}. Báo Chủ tài khoản nhập key ở trang Quản trị → API key.`;
   }
 
   const { status, message, body } = extract(error);
   const text = `${message} ${body}`.toLowerCase();
 
   if (text.includes("insufficient_quota") || text.includes("credit balance") || text.includes("billing") || status === 402) {
-    return `Tài khoản ${provider} đã hết credit/quota. Báo admin nạp thêm tiền trên trang quản lý API của hãng.`;
+    return `Tài khoản ${provider} đã hết credit/quota. Báo Chủ tài khoản nạp thêm tiền trên trang quản lý API của hãng.`;
   }
   if (status === 401 || status === 403 || text.includes("invalid x-api-key") || text.includes("api key not valid") || text.includes("incorrect api key")) {
-    return `API key của ${provider} không hợp lệ hoặc đã bị thu hồi. Báo admin kiểm tra lại key.`;
+    return `API key của ${provider} không hợp lệ hoặc đã bị thu hồi. Báo Chủ tài khoản kiểm tra lại key ở trang Quản trị → API key.`;
   }
   if (status === 404 || text.includes("model_not_found") || text.includes("not found") && text.includes("model")) {
-    return `Model "${model.id}" không tồn tại hoặc tài khoản chưa được dùng model này. Kiểm tra lại model ID trong models.config.ts.`;
+    return `Model "${model.id}" không tồn tại hoặc tài khoản chưa được dùng model này. Kiểm tra lại model ID ở trang Quản trị → Model.`;
   }
   if (status === 429 || text.includes("rate limit") || text.includes("resource_exhausted")) {
     return `${provider} đang giới hạn tốc độ (quá nhiều yêu cầu). Đợi khoảng 1 phút rồi thử lại.`;

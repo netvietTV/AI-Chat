@@ -2,7 +2,7 @@ import { LoginForm } from "./login-form";
 import { Logo } from "@/components/logo";
 
 const ERRORS: Record<string, string> = {
-  not_allowed: "Email của bạn chưa được cấp quyền truy cập. Liên hệ admin để được thêm vào danh sách.",
+  not_allowed: "Tài khoản của bạn không truy cập được app. Liên hệ Chủ tài khoản.",
   auth_failed: "Đăng nhập không thành công. Vui lòng thử lại.",
 };
 
@@ -21,7 +21,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </div>
         </div>
         <LoginForm initialError={errorMessage} />
-        <p className="text-center text-xs text-muted-foreground">Ứng dụng nội bộ — chỉ email được cấp quyền mới đăng nhập được.</p>
+        <p className="text-center text-xs text-muted-foreground">Chưa có tài khoản? Chọn tab Đăng ký hoặc đăng nhập bằng Google.</p>
       </div>
     </main>
   );

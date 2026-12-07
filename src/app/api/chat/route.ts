@@ -2,8 +2,8 @@ import { after } from "next/server";
 import { streamText, type ModelMessage } from "ai";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { calcCostUsd, getModel, type ModelConfig } from "@/models.config";
-import { getAvailability, getLanguageModel } from "@/lib/ai/providers";
+import { calcCostUsd, type ModelConfig } from "@/models.config";
+import { createLanguageModel, getAvailability, getModelConfig, getProviderKeys } from "@/lib/ai/providers";
 import { toVietnameseError } from "@/lib/ai/errors";
 import {
   buildModelMessages,
@@ -77,9 +77,9 @@ export async function POST(req: Request) {
   }
 
   // ------------------------------------------------------------ Model
-  const model = getModel(body.model);
-  if (!model) return jsonError("Model không tồn tại trong cấu hình.", 400);
-  const availability = getAvailability(model);
+  const [model, keys] = await Promise.all([getModelConfig(body.model), getProviderKeys()]);
+  if (!model) return jsonError("Model không tồn tại hoặc đã bị xoá. Chọn model khác.", 400);
+  const availability = getAvailability(model, keys);
   if (!availability.available) return jsonError(`Model ${model.label} chưa dùng được: ${availability.reason}.`, 400);
 
   // ------------------------------------------------------------ Rate limit
@@ -240,6 +240,7 @@ export async function POST(req: Request) {
 
   // Giá trị cố định cho phần chạy trong stream (giữ kiểu đã kiểm tra ở trên)
   const cfg: ModelConfig = model;
+  const languageModel = createLanguageModel(cfg, keys);
   const convSummary = conversation.summary;
   const userId = user.id;
 
@@ -307,6 +308,7 @@ export async function POST(req: Request) {
           supabase,
           conversationId: convId,
           model: cfg,
+          languageModel,
           systemPrompt,
           summary: convSummary,
           history,
@@ -328,7 +330,7 @@ export async function POST(req: Request) {
           estimateTokens(instructions) + history.reduce((n, m) => n + estimateTokens(m.content), 0);
 
         const result = streamText({
-          model: getLanguageModel(cfg),
+          model: languageModel,
           instructions,
           messages,
           maxOutputTokens: cfg.maxOutputTokens,

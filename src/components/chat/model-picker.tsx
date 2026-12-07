@@ -38,7 +38,7 @@ export function ModelPicker({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" side="top" className="w-72">
         {models.length === 0 && (
-          <p className="px-2 py-3 text-sm text-muted-foreground">Chưa có model nào. Kiểm tra models.config.ts.</p>
+          <p className="px-2 py-3 text-sm text-muted-foreground">Chưa có model nào. Chủ tài khoản thêm model ở trang Quản trị.</p>
         )}
         {providers.map((p, i) => (
           <DropdownMenuGroup key={p}>

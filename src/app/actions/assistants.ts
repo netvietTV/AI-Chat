@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/auth";
-import { getModel } from "@/models.config";
+import { getModelConfig } from "@/lib/ai/providers";
 
 type Result = { ok: true; id: string } | { ok: false; error: string };
 
@@ -33,8 +33,8 @@ export async function saveAssistant(input: AssistantInput): Promise<Result> {
   if (data.is_shared && user.role !== "admin") {
     return { ok: false, error: "Chỉ admin được chia sẻ trợ lý cho cả team." };
   }
-  if (data.default_model && !getModel(data.default_model)) {
-    return { ok: false, error: "Model mặc định không có trong cấu hình." };
+  if (data.default_model && !(await getModelConfig(data.default_model))) {
+    return { ok: false, error: "Model mặc định không còn trong danh sách model." };
   }
 
   const supabase = await createClient();

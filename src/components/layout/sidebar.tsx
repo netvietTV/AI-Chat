@@ -217,7 +217,7 @@ export function Sidebar({
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{user.name}</p>
           <p className="truncate text-xs text-muted-foreground">
-            {user.role === "admin" ? "Admin" : "Thành viên"} · {user.email}
+            {user.role === "admin" ? "Chủ" : "Thành viên"} · {user.email}
           </p>
         </div>
         <ThemeToggle />

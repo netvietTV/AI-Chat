@@ -40,15 +40,23 @@ npm install
 1. Menu trái → **SQL Editor** → **New query**.
 2. Mở file [supabase/migrations/0001_init.sql](supabase/migrations/0001_init.sql), copy **toàn bộ**, dán vào, bấm **Run**. Thấy `Success` là được.
 3. Tạo query mới, làm tương tự với [supabase/migrations/0002_seed.sql](supabase/migrations/0002_seed.sql) (4 trợ lý kịch bản + 3 prompt mẫu).
+4. Tiếp tục với [supabase/migrations/0003_open_signup_keys_models.sql](supabase/migrations/0003_open_signup_keys_models.sql) (mở đăng ký tự do, bảng API key và bảng model).
 
-### 2.3 Thêm chính bạn làm admin (BẮT BUỘC)
-App chỉ cho email trong danh sách trắng (whitelist) đăng nhập. Chạy trong SQL Editor (đổi email thành email của bạn, **viết thường**):
+### 2.3 Đặt tài khoản Chủ (BẮT BUỘC)
+App có 2 cấp quyền:
+
+| Vai trò | Được làm gì |
+|---|---|
+| **Chủ** | Mọi thứ của Thành viên + nhập API key, thêm/đặt tên/bật tắt model, chia sẻ trợ lý & prompt cho cả team, xem danh sách thành viên |
+| **Thành viên** | Ai cũng tự đăng ký được. Chat, dùng trợ lý/prompt chung, tạo trợ lý/prompt riêng |
+
+Chạy trong SQL Editor (đổi thành email của bạn, **viết thường**) — **trước khi** chia sẻ link app cho người khác:
 
 ```sql
 insert into public.allowed_emails (email, role) values ('ban@congty.vn', 'admin');
 ```
 
-Sau này thêm/bớt thành viên ngay trong app ở mục **Quản trị**.
+> Vì ai cũng đăng ký được, hãy tự đăng ký email Chủ ngay sau bước này (và giữ bật **Confirm email**) để không ai khác dùng email đó trước bạn.
 
 ### 2.4 Cấu hình đăng nhập
 1. **Authentication → URL Configuration**:
@@ -67,7 +75,12 @@ Sau này thêm/bớt thành viên ngay trong app ở mục **Quản trị**.
 2. Supabase → **Project Settings → API Keys**:
    - `NEXT_PUBLIC_SUPABASE_URL` = Project URL (dạng `https://xxxx.supabase.co`, xem ở **Project Settings → Data API**).
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` = **Publishable key** (`sb_publishable_...`). Project cũ chỉ có *anon public key* thì dán key đó vào cũng được.
-3. API key AI: xem [mục 5](#5-thêm-api-key-ai-và-model). Chưa có key vẫn chạy được app, chỉ là chưa chat được.
+3. `APP_ENCRYPTION_KEY` = một chuỗi ngẫu nhiên dài, dùng để mã hoá API key AI khi lưu. Tạo bằng lệnh:
+   ```bash
+   node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+   ```
+   Giữ bí mật và **không đổi** sau khi đã lưu API key (đổi thì phải nhập lại key).
+4. API key AI: nhập trong app, xem [mục 5](#5-thêm-api-key-ai-và-model). Chưa có key vẫn chạy được app, chỉ là chưa chat được.
 
 > ⚠️ Tuyệt đối **không** dán `service_role` / `secret key` của Supabase vào app — app không cần đến nó.
 
@@ -77,7 +90,7 @@ Sau này thêm/bớt thành viên ngay trong app ở mục **Quản trị**.
 npm run dev
 ```
 
-Mở <http://localhost:3000> → trang đăng nhập → tab **Đăng ký** bằng đúng email đã thêm ở bước 2.3 → (xác nhận email nếu có) → vào app.
+Mở <http://localhost:3000> → trang đăng nhập → tab **Đăng ký** bằng email Chủ đã thêm ở bước 2.3 → (xác nhận email nếu có) → vào app.
 
 Lệnh kiểm tra chất lượng (chạy trước mỗi lần commit):
 
@@ -91,35 +104,40 @@ npm run build       # build bản production
 
 > Gói ChatGPT Plus / Claude Pro **không** bao gồm API. Phải tạo API key riêng và nạp credit (trả theo token).
 
-| Hãng | Lấy key ở đâu | Biến môi trường |
-|---|---|---|
-| Anthropic (Claude) | <https://console.anthropic.com> → API Keys | `ANTHROPIC_API_KEY` |
-| OpenAI (GPT) | <https://platform.openai.com/api-keys> | `OPENAI_API_KEY` |
-| Google (Gemini) | <https://aistudio.google.com/apikey> | `GOOGLE_GENERATIVE_AI_API_KEY` |
+| Hãng | Lấy key ở đâu |
+|---|---|
+| Anthropic (Claude) | <https://console.anthropic.com> → API Keys |
+| OpenAI (GPT) | <https://platform.openai.com/api-keys> |
+| Google (Gemini) | <https://aistudio.google.com/apikey> |
 
-Điền vào `.env.local`, rồi **tắt server (Ctrl+C) và chạy lại `npm run dev`**.
+### Nhập API key — trong app
+Đăng nhập bằng tài khoản Chủ → sidebar **Quản trị** → tab **API key** → dán key vào ô của hãng → **Lưu key**. Có hiệu lực ngay, không cần chạy lại server.
 
-### Khai báo model — file [src/models.config.ts](src/models.config.ts)
-Mọi model nằm trong **một file duy nhất**. Mỗi model có: `id`, tên hiển thị, hãng, context window, giá input/output (USD / 1 triệu token), hỗ trợ ảnh, bật/tắt.
+- Key được mã hoá (AES-256-GCM) bằng `APP_ENCRYPTION_KEY` rồi mới lưu database. Database chỉ giữ bản mã; chỉ server giải mã lúc gọi AI.
+- Sau khi lưu, app chỉ hiện 4 ký tự cuối. Muốn đổi key thì dán key mới đè lên.
+- Dự phòng: vẫn có thể đặt key bằng biến môi trường `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`. Key nhập trong app được ưu tiên.
 
-- **Claude** đã điền sẵn: Opus 5.5, Sonnet 5.5, Haiku 5.5 (kèm giá).
-- **GPT và Gemini** đang để `REPLACE_WITH_...` → app tự ẩn. Lấy model ID chính xác từ trang docs chính thức ([OpenAI models](https://platform.openai.com/docs/models), [Gemini models](https://ai.google.dev/gemini-api/docs/models)), điền vào `id`, sửa `label` và giá. Muốn thêm nhiều model thì copy nguyên một khối `{ ... }`.
-- `supportsTemperature`: Claude 5.x **không** nhận tham số temperature (gửi sẽ lỗi) nên để `false`. GPT/Gemini thường là `true` — nếu hãng báo lỗi temperature thì đổi thành `false`.
-- `DEFAULT_MODEL_ID`: model mặc định khi mở cuộc trò chuyện mới.
+### Thêm / đặt tên model — trong app
+**Quản trị → Model → Thêm model**, điền:
+- **Tên hiển thị**: đặt tuỳ ý (VD “Claude viết kịch bản”) — thành viên thấy tên này.
+- **Hãng** và **Model ID**: ID phải đúng chính tả trên trang docs của hãng ([Claude](https://docs.claude.com/en/docs/about-claude/models), [OpenAI](https://platform.openai.com/docs/models), [Gemini](https://ai.google.dev/gemini-api/docs/models)).
+- Context window, max output, giá input/output (USD / 1 triệu token) → dùng để tính chi phí mỗi tin.
+- Công tắc: **Bật** (thành viên chọn được), **Mặc định** (model chọn sẵn khi chat mới), **Nhận ảnh**, **Nhận temperature** (Claude 5.x: tắt — gửi sẽ lỗi).
 
-Trong menu chọn model: model thiếu API key hiện chữ đỏ “Chưa cấu hình …” và không chọn được.
+Đã có sẵn Claude Opus 5.5, Sonnet 5.5, Haiku 5.5 (kèm giá). Model thiếu API key hiện chữ đỏ trong menu chọn model và không chọn được.
 
 ## 6. Kiểm tra từng tính năng
 
 Làm lần lượt — mục nào không đúng như mô tả thì chụp màn hình/copy nguyên văn thông báo lỗi gửi lại.
 
 **Đăng nhập & phân quyền**
-- [ ] Đăng ký bằng email **không** có trong whitelist → báo “Email chưa được cấp quyền”.
-- [ ] Email admin đăng nhập được, sidebar có mục **Quản trị**.
-- [ ] Quản trị → thêm email đồng nghiệp với vai trò *Thành viên* → người đó đăng nhập được, **không** thấy mục Quản trị.
-- [ ] Xoá email khỏi whitelist → người đó bị đẩy ra trang đăng nhập ở lần tải trang kế tiếp.
+- [ ] Đăng nhập email Chủ → sidebar có mục **Quản trị**, dưới tên hiện “Chủ”.
+- [ ] Mở cửa sổ ẩn danh → đăng ký bằng một email khác → vào được app, dưới tên hiện “Thành viên”, **không** có mục Quản trị; gõ thẳng `/admin` cũng bị đưa về trang chủ.
+- [ ] Quản trị → **API key** → dán key Anthropic → Lưu → hiện “Đã lưu ••••abcd”.
+- [ ] Quản trị → **Model** → Thêm model (đặt tên tuỳ ý) → mở trang chat, model mới có trong menu chọn model. Tắt công tắc **Bật** → model biến mất khỏi menu.
+- [ ] Quản trị → **Thành viên** → thấy danh sách người đã đăng ký.
 
-**Chat** (cần `ANTHROPIC_API_KEY`)
+**Chat** (cần đã nhập API key Anthropic)
 - [ ] Gõ câu hỏi → chữ chạy ra dần (streaming). Bấm nút ■ giữa chừng → dừng, hiện “Đã dừng theo yêu cầu”.
 - [ ] Dưới câu trả lời có: tên model · token vào/ra · chi phí USD.
 - [ ] Câu trả lời có bảng, danh sách, code → hiển thị đẹp, code có nút Copy.
@@ -131,7 +149,7 @@ Làm lần lượt — mục nào không đúng như mô tả thì chụp màn h
 
 **Trợ lý & prompt**
 - [ ] Mục **Trợ lý** có 4 trợ lý của team → “Bắt đầu chat” → thấy câu gợi ý → trả lời đúng vai trò.
-- [ ] Thành viên tạo trợ lý riêng được, không có công tắc “Chia sẻ cho cả team”. Admin thì có.
+- [ ] Thành viên tạo trợ lý riêng được, không có công tắc “Chia sẻ cho cả team”. Chủ thì có.
 - [ ] **Thư viện prompt** → thêm prompt có `{{san_pham}}` → trong khung chat bấm biểu tượng 📖 → chọn prompt → hiện form điền biến → chèn vào ô nhập.
 
 **File & xuất kết quả**
@@ -154,7 +172,7 @@ Làm lần lượt — mục nào không đúng như mô tả thì chụp màn h
 2. **Import vào Vercel**
    - <https://vercel.com/new> → đăng nhập bằng GitHub → chọn repo → **Import**.
    - Framework tự nhận **Next.js**, giữ nguyên các mục Build.
-   - Mở **Environment Variables**, thêm đủ các biến như trong `.env.local` (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`, `CHAT_RATE_LIMIT_PER_MINUTE`).
+   - Mở **Environment Variables**, thêm đủ các biến như trong `.env.local` (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `APP_ENCRYPTION_KEY` — **phải giống hệt** máy local nếu dùng chung database, `CHAT_RATE_LIMIT_PER_MINUTE`; các biến API key AI là tuỳ chọn).
    - Bấm **Deploy**, đợi 1–3 phút → nhận domain dạng `https://netviet-ai-studio.vercel.app`.
 3. **Báo domain mới cho Supabase**: **Authentication → URL Configuration**
    - **Site URL** = domain Vercel.
@@ -166,13 +184,13 @@ Làm lần lượt — mục nào không đúng như mô tả thì chụp màn h
 
 ## 8. Bảo mật — đã rà soát những gì
 
-- **API key AI chỉ nằm ở server**: chỉ đọc trong `src/lib/ai/providers.ts` (có `import "server-only"` — nếu lỡ import vào code trình duyệt, build sẽ báo lỗi). Danh sách model gửi xuống trình duyệt không chứa key. Log lỗi chỉ ghi tên hãng/model + thông báo đã dịch, không ghi key hay nội dung request.
+- **API key AI chỉ nằm ở server**: lưu mã hoá trong bảng `provider_keys` (chỉ Chủ đọc/ghi được), giải mã trong `src/lib/ai/providers.ts` + `src/lib/crypto.ts` (có `import "server-only"` — nếu lỡ import vào code trình duyệt, build sẽ báo lỗi). Thành viên gọi được hàm `get_provider_keys` nhưng chỉ nhận bản mã, không có `APP_ENCRYPTION_KEY` thì vô dụng. Trang Quản trị chỉ nhận 4 ký tự cuối. Danh sách model gửi xuống trình duyệt không chứa key. Log lỗi chỉ ghi tên hãng/model + thông báo đã dịch, không ghi key hay nội dung request.
 - **Không dùng `service_role` key**: mọi truy vấn chạy bằng phiên đăng nhập của chính user → **RLS** của Postgres quyết định ai thấy gì:
   - Hội thoại, tin nhắn, file: chỉ chủ sở hữu.
-  - Trợ lý, prompt: thấy cái của mình + cái được chia sẻ; chỉ **admin** được chia sẻ/sửa đồ chia sẻ.
-  - Whitelist: chỉ admin đọc/sửa. Mọi policy còn kiểm tra email vẫn trong whitelist → xoá khỏi whitelist là mất quyền ngay.
+  - Trợ lý, prompt: thấy cái của mình + cái được chia sẻ; chỉ **Chủ** được chia sẻ/sửa đồ chia sẻ.
+  - Model (`ai_models`): ai đăng nhập cũng đọc được; chỉ Chủ thêm/sửa/xoá. API key (`provider_keys`), danh sách Chủ (`allowed_emails`): chỉ Chủ.
   - File đính kèm: bucket Storage riêng tư, mỗi user chỉ đọc/ghi thư mục `<user_id>/` của mình; xem file qua link ký tạm 10 phút.
-- **Chặn đăng ký email lạ ngay trong database** (trigger `enforce_email_whitelist`) — kể cả đăng nhập Google.
+- **Đăng ký tự do**: ai cũng tạo được tài khoản Thành viên; quyền Chủ chỉ có khi email nằm trong `allowed_emails` với role `admin` (chỉ thêm được bằng SQL Editor hoặc bởi chính Chủ).
 - **Rate limit** `/api/chat` theo từng user (mặc định 20 tin/phút) bằng hàm SQL `check_rate_limit`, không vượt được bằng cách mở nhiều tab.
 - **Validate input bằng zod** ở mọi API route và server action; giới hạn độ dài tin nhắn, số file, dung lượng file (20MB), loại file.
 - Trang được đánh dấu `noindex` để không lên Google.
@@ -187,11 +205,12 @@ grep -rl "sk-ant-\|ANTHROPIC_API_KEY" .next/static
 | Hiện tượng | Cách xử lý |
 |---|---|
 | Mở app bị chuyển tới trang “Chưa cấu hình xong” | Chưa có `.env.local` hoặc thiếu biến Supabase. Điền xong phải tắt và chạy lại `npm run dev`. |
-| “Email chưa được cấp quyền” dù đã thêm | Email trong bảng `allowed_emails` phải **viết thường** và trùng khớp tuyệt đối. |
+| Đăng nhập email Chủ mà không thấy mục Quản trị | Email trong bảng `allowed_emails` phải **viết thường**, trùng khớp tuyệt đối, role = `admin`. |
+| Quản trị → API key báo “chưa có APP_ENCRYPTION_KEY” | Thêm biến này vào `.env.local` (hoặc Vercel) rồi chạy lại server / Redeploy. |
 | Đăng nhập Google xong quay về lỗi | Kiểm tra Redirect URLs trong Supabase có `…/auth/callback` của đúng domain. |
-| Model hiện “Chưa cấu hình …” | Thiếu API key của hãng đó, hoặc chưa restart server sau khi điền key. |
+| Model hiện “Chưa có API key của hãng này” | Chủ vào Quản trị → API key nhập key của hãng đó. |
 | “API key … không hợp lệ” / “hết credit” | Kiểm tra key trên trang của hãng, nạp thêm credit. |
-| “Model … không tồn tại” | Model ID trong `models.config.ts` gõ sai hoặc tài khoản chưa có quyền dùng model đó. |
+| “Model … không tồn tại” | Model ID ở Quản trị → Model gõ sai, hoặc tài khoản API chưa có quyền dùng model đó. |
 | Không trích được chữ từ PDF | PDF dạng ảnh scan — gửi dưới dạng ảnh (chụp màn hình trang) thay vì PDF. |
 
 Khi nhờ AI sửa lỗi: **dán nguyên văn** thông báo lỗi (trong terminal hoặc F12 → Console).
@@ -200,7 +219,7 @@ Khi nhờ AI sửa lỗi: **dán nguyên văn** thông báo lỗi (trong termina
 
 ```
 src/
-  models.config.ts          ← khai báo model AI (sửa ở đây)
+  models.config.ts          ← kiểu dữ liệu model + tính chi phí (danh sách model nằm trong DB)
   proxy.ts                  ← làm mới phiên đăng nhập, chặn người chưa đăng nhập
   app/
     (app)/                  ← các trang sau khi đăng nhập
@@ -209,7 +228,7 @@ src/
       assistants/ prompts/ admin/
     api/chat/route.ts       ← gọi AI (streaming), lưu tin nhắn, tính chi phí
     api/files/              ← xử lý & xem file đính kèm
-    actions/                ← server actions (đổi tên, ghim, CRUD trợ lý/prompt/whitelist)
+    actions/                ← server actions (đổi tên, ghim, CRUD trợ lý/prompt, API key, model)
     login/ auth/ setup/
   components/chat/          ← khung chat, ô nhập, chọn model, markdown
   components/layout/        ← sidebar, khung app

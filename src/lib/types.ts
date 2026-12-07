@@ -65,13 +65,6 @@ export interface Prompt {
   updated_at: string;
 }
 
-export interface AllowedEmail {
-  email: string;
-  role: Role;
-  note: string | null;
-  created_at: string;
-}
-
 export interface Profile {
   id: string;
   email: string;
@@ -95,7 +88,9 @@ export interface PublicModel {
   provider: "anthropic" | "openai" | "google";
   description?: string;
   vision: boolean;
+  supportsTemperature: boolean;
   contextWindow: number;
+  isDefault: boolean;
   available: boolean;
   unavailableReason?: string;
 }
