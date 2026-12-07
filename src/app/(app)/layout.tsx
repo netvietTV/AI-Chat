@@ -6,17 +6,19 @@ import { AppShell } from "@/components/layout/app-shell";
 import type { ConversationListItem } from "@/lib/types";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const user = await requireUser();
   const supabase = await createClient();
 
-  const { data } = await supabase
-    .from("conversations")
-    .select("id, title, pinned, updated_at")
-    .order("pinned", { ascending: false })
-    .order("updated_at", { ascending: false })
-    .limit(200);
-
-  const models = await getPublicModels();
+  // Chạy song song: xác thực + lịch sử chat + danh sách model
+  const [user, { data }, models] = await Promise.all([
+    requireUser(),
+    supabase
+      .from("conversations")
+      .select("id, title, pinned, updated_at")
+      .order("pinned", { ascending: false })
+      .order("updated_at", { ascending: false })
+      .limit(200),
+    getPublicModels(),
+  ]);
   const defaultModelId = pickDefaultModelId(models);
 
   return (

@@ -5,28 +5,29 @@ import { createClient } from "@/lib/supabase/server";
 import type { CurrentUser, Role } from "@/lib/types";
 
 /**
- * Lấy user hiện tại (đã xác thực với Supabase Auth).
- * Trả null nếu chưa đăng nhập hoặc không có quyền.
+ * Lấy user hiện tại. Dùng getClaims(): Supabase của dự án ký JWT bằng khoá bất đối xứng (ES256)
+ * nên chữ ký được kiểm tra ngay tại server (khoá công khai được cache) — không phải gọi lên Supabase Auth
+ * ở mỗi lần đổi trang như getUser(). Trả null nếu chưa đăng nhập.
  */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return null;
+  const { data } = await supabase.auth.getClaims();
+  const claims = data?.claims;
+  if (!claims?.sub) return null;
 
   const { data: role } = await supabase.rpc("current_user_role");
   if (role !== "admin" && role !== "member") return null;
 
-  const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
+  const email = typeof claims.email === "string" ? claims.email : "";
+  const meta = (claims.user_metadata ?? {}) as Record<string, unknown>;
   const name =
     (typeof meta.full_name === "string" && meta.full_name) ||
     (typeof meta.name === "string" && meta.name) ||
-    (user.email ?? "").split("@")[0];
+    email.split("@")[0];
 
   return {
-    id: user.id,
-    email: user.email ?? "",
+    id: claims.sub,
+    email,
     name,
     avatarUrl: typeof meta.avatar_url === "string" ? meta.avatar_url : null,
     role: role as Role,
@@ -35,14 +36,8 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
 
 /** Dùng trong page/layout: bắt buộc đăng nhập */
 export async function requireUser(): Promise<CurrentUser> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) redirect("/login");
-
   const current = await getCurrentUser();
-  if (!current) redirect("/auth/signout?error=not_allowed");
+  if (!current) redirect("/login");
   return current;
 }
 
