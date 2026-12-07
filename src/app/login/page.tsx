@@ -1,5 +1,5 @@
 import { LoginForm } from "./login-form";
-import { Logo } from "@/components/logo";
+import Image from "next/image";
 
 const ERRORS: Record<string, string> = {
   not_allowed: "Tài khoản của bạn không truy cập được app. Liên hệ Chủ tài khoản.",
@@ -14,14 +14,14 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <main className="flex min-h-full items-center justify-center bg-muted/60 px-4 py-12">
       <div className="w-full max-w-sm space-y-8">
         <div className="flex flex-col items-center gap-3 text-center">
-          <Logo className="size-12" />
+          <Image src="/logo-netviet.png" alt="NetVietTV" width={1000} height={216} priority className="h-11 w-auto" />
           <div>
             <h1 className="text-2xl font-bold tracking-tight">NetViet AI Studio</h1>
             <p className="mt-1 text-sm text-muted-foreground">Chat AI đa mô hình cho team marketing & video</p>
           </div>
         </div>
         <LoginForm initialError={errorMessage} />
-        <p className="text-center text-xs text-muted-foreground">Chưa có tài khoản? Chọn tab Đăng ký hoặc đăng nhập bằng Google.</p>
+        <p className="text-center text-xs text-muted-foreground">Chưa có tài khoản? Chọn tab Đăng ký.</p>
       </div>
     </main>
   );
