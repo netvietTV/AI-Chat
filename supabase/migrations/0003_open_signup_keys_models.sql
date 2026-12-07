@@ -98,15 +98,4 @@ create policy ai_models_admin_write on public.ai_models
 
 grant select, insert, update, delete on public.ai_models to authenticated;
 
--- Model khởi tạo (Claude 5.5 — KHÔNG nhận temperature)
-insert into public.ai_models
-  (id, label, provider, description, context_window, max_output_tokens,
-   input_price_per_mtok, output_price_per_mtok, vision, supports_temperature, enabled, is_default, sort_order)
-values
-  ('claude-opus-5-5',   'Claude Opus 5.5',   'anthropic', 'Mạnh nhất của Claude — viết sâu, lập luận tốt',
-   1000000, 32000, 4,   20,  true, false, true, true,  10),
-  ('claude-sonnet-5-5', 'Claude Sonnet 5.5', 'anthropic', 'Cân bằng tốc độ và chất lượng',
-   1000000, 32000, 2,   10,  true, false, true, false, 20),
-  ('claude-haiku-5-5',  'Claude Haiku 5.5',  'anthropic', 'Nhanh và rẻ — việc đơn giản',
-   1000000, 16000, 0.1, 0.5, true, false, true, false, 30)
-on conflict (id) do nothing;
+-- Không tạo sẵn model nào: Chủ tự thêm ở Quản trị → Model.

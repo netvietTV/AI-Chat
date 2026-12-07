@@ -137,7 +137,7 @@ Nếu nhà cung cấp trả chi phí thật mỗi lần gọi (Nexrall: `charge_
 - Context window, max output, giá input/output (USD / 1 triệu token) → dùng để tính chi phí mỗi tin.
 - Công tắc: **Bật** (thành viên chọn được), **Mặc định** (model chọn sẵn khi chat mới), **Nhận ảnh**, **Nhận temperature** (Claude 5.x: tắt — gửi sẽ lỗi).
 
-Đã có sẵn Claude Opus 5.5, Sonnet 5.5, Haiku 5.5 (kèm giá). Model thiếu API key hiện chữ đỏ trong menu chọn model và không chọn được.
+App không tạo sẵn model nào — thêm model nào thì chỉ model đó hiện cho thành viên. Model thiếu API key hiện chữ đỏ trong menu chọn model và không chọn được.
 
 ## 6. Kiểm tra từng tính năng
 
