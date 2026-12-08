@@ -227,7 +227,7 @@ export function StudioClient({
       <form
         ref={formRef}
         onSubmit={submit}
-        className="flex shrink-0 flex-col border-b lg:h-full lg:w-[440px] lg:border-r lg:border-b-0"
+        className="flex shrink-0 flex-col border-b lg:h-full lg:w-[480px] xl:w-[520px] lg:border-r lg:border-b-0"
       >
         <div className="flex-1 space-y-6 px-5 py-6 [scrollbar-width:thin] sm:px-6 lg:overflow-y-auto">
           <div>

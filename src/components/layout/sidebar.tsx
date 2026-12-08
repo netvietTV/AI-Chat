@@ -11,6 +11,8 @@ import {
   KeyRound,
   LogOut,
   MoreHorizontal,
+  PanelLeftClose,
+  PanelLeftOpen,
   Pencil,
   Pin,
   PinOff,
@@ -50,12 +52,26 @@ import {
 import type { ConversationListItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+function useNavItems() {
+  const { user } = useApp();
+  return [
+    { href: "/assistants", label: "Trợ lý", icon: Bot },
+    { href: "/prompts", label: "Thư viện prompt", icon: BookText },
+    { href: "/studio", label: "Studio", icon: Sparkles },
+    { href: "/my-ai", label: "AI của tôi", icon: Cpu },
+    ...(user.role === "admin" ? [{ href: "/admin", label: "Quản trị", icon: ShieldCheck }] : []),
+  ];
+}
+
 export function Sidebar({
   conversations,
   onNavigate,
+  onCollapse,
 }: {
   conversations: ConversationListItem[];
   onNavigate?: () => void;
+  /** Có thì hiện nút thu gọn (chỉ trên desktop) */
+  onCollapse?: () => void;
 }) {
   const { user } = useApp();
   const pathname = usePathname();
@@ -120,19 +136,25 @@ export function Sidebar({
     });
   }
 
-  const navItems = [
-    { href: "/assistants", label: "Trợ lý", icon: Bot },
-    { href: "/prompts", label: "Thư viện prompt", icon: BookText },
-    { href: "/studio", label: "Studio", icon: Sparkles },
-    { href: "/my-ai", label: "AI của tôi", icon: Cpu },
-    ...(user.role === "admin" ? [{ href: "/admin", label: "Quản trị", icon: ShieldCheck }] : []),
-  ];
+  const navItems = useNavItems();
 
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
       <div className="flex items-center gap-2.5 px-4 pt-4 pb-3">
         <Logo />
-        <span className="font-heading text-[15px] font-bold tracking-tight">NetViet AI Studio</span>
+        <span className="min-w-0 flex-1 truncate font-heading text-[15px] font-bold tracking-tight">NetViet AI Studio</span>
+        {onCollapse && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={onCollapse}
+            aria-label="Thu gọn thanh bên"
+            title="Thu gọn thanh bên"
+            className="text-muted-foreground"
+          >
+            <PanelLeftClose />
+          </Button>
+        )}
       </div>
 
       <div className="space-y-1 px-3">
@@ -285,6 +307,62 @@ export function Sidebar({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+/** Thanh bên thu gọn: chỉ còn icon, rê chuột xem tên */
+export function SidebarRail({ onExpand }: { onExpand: () => void }) {
+  const { user } = useApp();
+  const pathname = usePathname();
+  const router = useRouter();
+  const navItems = useNavItems();
+  const itemClass = "flex size-10 items-center justify-center rounded-lg transition-colors hover:bg-sidebar-accent";
+
+  return (
+    <div className="flex h-full flex-col items-center gap-1 bg-sidebar py-4 text-sidebar-foreground">
+      <button
+        type="button"
+        onClick={onExpand}
+        className="group relative mb-2 flex size-10 items-center justify-center rounded-lg hover:bg-sidebar-accent"
+        aria-label="Mở rộng thanh bên"
+        title="Mở rộng thanh bên"
+      >
+        <Logo className="size-8 transition-opacity group-hover:opacity-0" />
+        <PanelLeftOpen className="absolute size-5 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+      </button>
+      <Button
+        size="icon"
+        onClick={() => router.push(`/?new=${Date.now()}`)}
+        className="mb-1 size-10"
+        aria-label="Cuộc trò chuyện mới"
+        title="Cuộc trò chuyện mới"
+      >
+        <SquarePen />
+      </Button>
+      {navItems.map((item) => (
+        <Link
+          key={item.href}
+          href={item.href}
+          title={item.label}
+          aria-label={item.label}
+          className={cn(itemClass, pathname.startsWith(item.href) && "bg-sidebar-accent")}
+        >
+          <item.icon className="size-[18px] text-muted-foreground" />
+        </Link>
+      ))}
+
+      <div className="mt-auto flex flex-col items-center gap-1">
+        <ThemeToggle />
+        <Link
+          href="/account"
+          title={`${user.name} — Tài khoản`}
+          aria-label="Tài khoản"
+          className="mt-1 flex size-8 items-center justify-center rounded-full bg-brand-accent/15 text-xs font-semibold text-brand-accent uppercase"
+        >
+          {user.name.slice(0, 1)}
+        </Link>
+      </div>
     </div>
   );
 }
