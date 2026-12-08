@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AlertCircle, Download, Loader2, RotateCcw, Share2, Trash2, Users } from "lucide-react";
+import { AlertCircle, Download, Loader2, RotateCcw, Share2, Trash2, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatUsdVnd, isTerminal, MEDIA_MODE_LABELS, type MediaGeneration, type MediaResult } from "@/lib/media/types";
 import { cn } from "@/lib/utils";
@@ -56,17 +56,20 @@ export function GenerationCard({
   onReuse,
   onToggleShare,
   onDelete,
+  onCancel,
 }: {
   generation: MediaGeneration;
   mine: boolean;
   onReuse: (g: MediaGeneration) => void;
   onToggleShare: (g: MediaGeneration) => void;
   onDelete: (g: MediaGeneration) => void;
+  onCancel: (g: MediaGeneration) => void;
 }) {
   const running = !isTerminal(g.status);
   const elapsed = useElapsed(g.createdAt, running);
   const failed = g.status === "failed" || g.status === "expired";
-  const cost = g.chargedUsd ?? g.chargeEstimateUsd;
+  // Lượt hỏng: chỉ hiện số tiền thật (nếu có), không hiện ước tính
+  const cost = failed ? (g.chargedUsd || null) : (g.chargedUsd ?? g.chargeEstimateUsd);
 
   return (
     <article className="flex flex-col gap-3 rounded-2xl border bg-card p-3">
@@ -83,11 +86,18 @@ export function GenerationCard({
           <Loader2 className="size-5 animate-spin" />
           <span suppressHydrationWarning>Đang tạo… {elapsed.text}</span>
           {elapsed.seconds > (g.mode === "video" ? 480 : 180) ? (
-            <span className="max-w-60 px-2 text-center text-xs" suppressHydrationWarning>
-              Nhà cung cấp đang xử lý chậm. Kết quả tự hiện khi xong; quá 15 phút sẽ tự huỷ và không bị trừ tiền.
+            <span className="max-w-64 px-2 text-center text-xs" suppressHydrationWarning>
+              Nhà cung cấp đang xử lý chậm. Kết quả tự hiện khi xong; quá {g.mode === "video" ? 30 : 20} phút app sẽ
+              ngừng chờ.
             </span>
           ) : (
             g.mode === "video" && <span className="text-xs">Video thường mất 1–5 phút</span>
+          )}
+          {mine && (
+            <Button size="xs" variant="outline" onClick={() => onCancel(g)} className="mt-1 bg-background">
+              <X />
+              Huỷ
+            </Button>
           )}
         </div>
       )}
@@ -96,8 +106,8 @@ export function GenerationCard({
         <div className="flex items-start gap-2 rounded-lg bg-destructive/10 p-3 text-sm text-destructive">
           <AlertCircle className="mt-0.5 size-4 shrink-0" />
           <div>
-            <p>{g.status === "expired" ? "Hết thời gian chờ — nhà cung cấp không trả kết quả." : g.error || "Tạo không thành công."}</p>
-            {(g.chargedUsd ?? 0) === 0 && <p className="mt-1 text-xs opacity-80">Không bị trừ tiền.</p>}
+            <p>{g.error || (g.status === "expired" ? "Hết thời gian chờ — nhà cung cấp không trả kết quả." : "Tạo không thành công.")}</p>
+            {g.chargedUsd === 0 && <p className="mt-1 text-xs opacity-80">Không bị trừ tiền.</p>}
           </div>
         </div>
       )}

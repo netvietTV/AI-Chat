@@ -8,7 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ControlField, ImageFilesField, type UploadedFile } from "@/components/studio/control-field";
 import { GenerationCard } from "@/components/studio/generation-card";
 import { OptionPicker, type PickerOption } from "@/components/studio/option-picker";
-import { deleteGeneration, setGenerationShared } from "@/app/actions/media";
+import { cancelGeneration, deleteGeneration, setGenerationShared } from "@/app/actions/media";
 import {
   controlLabel,
   estimateCostUsd,
@@ -169,6 +169,17 @@ export function StudioClient({
     setMine((list) => list.map((x) => (x.id === g.id ? next : x)));
     setShared((list) => (next.shared ? [next, ...list.filter((x) => x.id !== g.id)] : list.filter((x) => x.id !== g.id)));
     toast.success(next.shared ? "Đã chia sẻ cho team." : "Đã huỷ chia sẻ.");
+  }
+
+  async function cancel(g: MediaGeneration) {
+    const warning =
+      "Ngừng chờ lượt này?\n\nNhà cung cấp không cho huỷ từ xa, nên nếu sau đó họ vẫn làm xong thì có thể vẫn bị tính phí.";
+    if (!confirm(warning)) return;
+    const r = await cancelGeneration(g.id);
+    if (!r.ok || !r.data) return toast.error(r.ok ? "Không huỷ được." : r.error);
+    const next = r.data;
+    setMine((list) => list.map((x) => (x.id === g.id ? next : x)));
+    toast.success("Đã huỷ.");
   }
 
   async function remove(g: MediaGeneration) {
@@ -378,6 +389,7 @@ export function StudioClient({
                 onReuse={reuse}
                 onToggleShare={toggleShare}
                 onDelete={remove}
+                onCancel={cancel}
               />
             ))}
           </div>

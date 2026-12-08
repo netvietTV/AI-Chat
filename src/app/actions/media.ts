@@ -6,6 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getConnections, type CustomConnection } from "@/lib/ai/providers";
 import { fetchAccount, fetchMediaCatalog, MediaApiError, type CatalogModel, type ProviderAccount } from "@/lib/media/provider";
+import { GENERATION_COLUMNS, toGeneration, type GenerationRow } from "@/lib/media/data";
+import type { MediaGeneration } from "@/lib/media/types";
 
 type Result<T = undefined> = { ok: true; data?: T } | { ok: false; error: string };
 const fail = (error: string) => ({ ok: false as const, error });
@@ -149,6 +151,29 @@ export async function setGenerationShared(id: string, shared: boolean): Promise<
     .maybeSingle();
   if (error || !data) return fail("Không cập nhật được.");
   return { ok: true };
+}
+
+/** Ngừng chờ 1 lượt đang tạo. Nhà cung cấp không có lệnh huỷ nên chỉ dừng phía app. */
+export async function cancelGeneration(id: string): Promise<Result<MediaGeneration>> {
+  const user = await getCurrentUser();
+  if (!user) return fail("Bạn cần đăng nhập lại.");
+  if (!z.uuid().safeParse(id).success) return fail("Dữ liệu không hợp lệ.");
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("media_generations")
+    .update({
+      status: "failed",
+      error: "Đã huỷ — app ngừng chờ kết quả.",
+      completed_at: new Date().toISOString(),
+    })
+    .eq("id", id)
+    .eq("user_id", user.id)
+    .in("status", ["pending", "processing"])
+    .select(GENERATION_COLUMNS)
+    .maybeSingle();
+  if (error) return fail("Không huỷ được.");
+  if (!data) return fail("Lượt này đã xong hoặc không còn nữa.");
+  return { ok: true, data: toGeneration(data as GenerationRow) };
 }
 
 export async function deleteGeneration(id: string): Promise<Result> {

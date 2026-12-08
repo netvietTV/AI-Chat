@@ -13,6 +13,8 @@ export const runtime = "nodejs";
 const MIN_REFRESH_MS = 2_000;
 /** Yêu cầu chưa gửi được lên nhà cung cấp sau chừng này thì coi như lỗi */
 const STALE_PENDING_MS = 3 * 60_000;
+/** Nhà cung cấp quá chừng này chưa trả kết quả thì app ngừng chờ (video lâu hơn) */
+const GIVE_UP_MS = { video: 30 * 60_000, other: 20 * 60_000 };
 
 const jsonError = (error: string, status: number) => NextResponse.json({ error }, { status });
 
@@ -53,6 +55,15 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       });
     }
     return NextResponse.json({ generation: toGeneration(row) });
+  }
+
+  const giveUpMs = row.mode === "video" ? GIVE_UP_MS.video : GIVE_UP_MS.other;
+  if (Date.now() - Date.parse(row.created_at) > giveUpMs) {
+    return update({
+      status: "expired",
+      error: `Quá ${giveUpMs / 60_000} phút nhà cung cấp vẫn chưa trả kết quả nên app đã ngừng chờ.`,
+      completed_at: new Date().toISOString(),
+    });
   }
 
   const conns = await getConnections();
