@@ -113,15 +113,22 @@ export function controlLabel(c: MediaControl, mode?: MediaMode) {
 
 /** Bậc giá khớp với tuỳ chọn đang chọn (VD chất lượng 720p); không có thì dùng giá tiêu đề */
 function pickRate(model: MediaModel, params: Record<string, unknown>): number | null {
+  // Nhãn bậc giá dạng "480p", "16:9 · 480p", "1K · video to video"… → so từng phần với tuỳ chọn đang chọn
   const res = typeof params.resolution === "string" ? params.resolution.toLowerCase() : null;
-  if (res) {
-    const match = model.rates.find((r) => {
-      const label = (r.label ?? "").toLowerCase();
-      return label.split(/\s*·\s*/)[0] === res && !label.includes("video to video");
-    });
-    if (match) return match.amount;
+  const aspect = typeof params.aspect === "string" ? params.aspect.toLowerCase() : null;
+  if (!res && !aspect) return model.priceUsd;
+  let best: { amount: number; score: number } | null = null;
+  for (const r of model.rates) {
+    const label = (r.label ?? "").toLowerCase();
+    if (!label || label.includes("video to video")) continue;
+    const parts = label.split(/\s*·\s*/);
+    const hasAspect = parts.some((p) => /^\d+(\.\d+)?:\d+(\.\d+)?$/.test(p));
+    if (res && !parts.includes(res)) continue;
+    if (hasAspect && (!aspect || !parts.includes(aspect))) continue;
+    const score = (res ? 1 : 0) + (hasAspect ? 1 : 0);
+    if (score > 0 && (!best || score > best.score)) best = { amount: r.amount, score };
   }
-  return model.priceUsd;
+  return best ? best.amount : model.priceUsd;
 }
 
 /**
@@ -163,8 +170,16 @@ export const UNIT_LABELS: Record<string, string> = {
 };
 
 const VND_PER_USD = 26_000;
+
+/** Giá gọn bằng VND, VD "500đ" (dưới 100đ thì giữ 1 chữ số lẻ) */
+export function formatVnd(usd: number) {
+  const vnd = usd * VND_PER_USD;
+  const rounded = vnd < 100 ? Math.round(vnd * 10) / 10 : Math.round(vnd / 100) * 100;
+  return `${new Intl.NumberFormat("vi-VN").format(rounded)}đ`;
+}
+
 export function formatUsdVnd(usd: number) {
   const vnd = Math.round((usd * VND_PER_USD) / 100) * 100;
   const usdText = usd < 0.01 ? `$${usd.toFixed(4)}` : `$${usd.toFixed(usd < 1 ? 3 : 2)}`;
-  return `${usdText} (~${new Intl.NumberFormat("vi-VN").format(vnd)}đ)`;
+  return `${usdText} (${new Intl.NumberFormat("vi-VN").format(vnd)}đ)`;
 }

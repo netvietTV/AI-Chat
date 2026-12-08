@@ -8,6 +8,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { createClient } from "@/lib/supabase/client";
 import { useApp } from "@/components/layout/app-context";
+import { OptionPicker } from "@/components/studio/option-picker";
 import { controlLabel, type MediaControl, type MediaMode } from "@/lib/media/types";
 import { cn } from "@/lib/utils";
 
@@ -90,17 +91,12 @@ export function ControlField({
         );
       }
       return wrap(
-        <select
+        <OptionPicker
           value={String(value ?? c.default ?? "")}
-          onChange={(e) => onChange(e.target.value)}
-          className="h-9 w-full rounded-lg border border-input bg-transparent px-2 text-sm dark:bg-input/30"
-        >
-          {values.map((v) => (
-            <option key={String(v)} value={String(v)}>
-              {String(v)}
-            </option>
-          ))}
-        </select>,
+          options={values.map((v) => ({ value: String(v), label: String(v) }))}
+          onChange={onChange}
+          ariaLabel={label}
+        />,
       );
     }
     case "count": {
@@ -147,17 +143,14 @@ export function ControlField({
       );
     case "voice-list":
       return wrap(
-        <select
+        <OptionPicker
           value={String(value ?? c.default ?? "")}
-          onChange={(e) => onChange(e.target.value)}
-          className="h-9 w-full rounded-lg border border-input bg-transparent px-2 text-sm dark:bg-input/30"
-        >
-          {(c.values ?? []).map((v) => (
-            <option key={String(v)} value={String(v)}>
-              {String(v).replace(/_/g, " ")}
-            </option>
-          ))}
-        </select>,
+          options={(c.values ?? []).map((v) => ({ value: String(v), label: String(v).replace(/_/g, " ") }))}
+          onChange={onChange}
+          placeholder="Chọn giọng…"
+          searchPlaceholder="Tìm giọng…"
+          ariaLabel={label}
+        />,
       );
     case "longtext":
       return wrap(

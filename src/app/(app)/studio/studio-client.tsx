@@ -1,17 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, Loader2, Sparkles } from "lucide-react";
+import { ChevronDown, ImageIcon, Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { ControlField, ImageFilesField, type UploadedFile } from "@/components/studio/control-field";
 import { GenerationCard } from "@/components/studio/generation-card";
+import { OptionPicker, type PickerOption } from "@/components/studio/option-picker";
 import { deleteGeneration, setGenerationShared } from "@/app/actions/media";
 import {
   controlLabel,
   estimateCostUsd,
   formatUsdVnd,
+  formatVnd,
   isFileControl,
   isImageFileControl,
   isTerminal,
@@ -210,28 +212,37 @@ export function StudioClient({
     );
   }
 
+  const modelOptions: PickerOption[] = modeModels.map((m) => ({
+    value: m.id,
+    label: m.name,
+    hint: m.providerName ?? undefined,
+    badge: m.tag ?? undefined,
+    meta:
+      m.priceUsd !== null ? `từ ${formatVnd(m.priceUsd)}/${UNIT_LABELS[m.unit ?? ""] ?? m.unit ?? "lượt"}` : undefined,
+  }));
+
   return (
-    <div className="h-full overflow-y-auto lg:overflow-hidden">
-      <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:h-full lg:flex-row lg:py-0">
-        {/* ------------------------------------------------ Form tạo */}
-        <form
-          ref={formRef}
-          onSubmit={submit}
-          className="flex shrink-0 flex-col gap-5 lg:w-[400px] lg:overflow-y-auto lg:py-6 lg:pr-2"
-        >
+    <div className="flex h-full flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+      {/* ------------------------------------------------ Form tạo */}
+      <form
+        ref={formRef}
+        onSubmit={submit}
+        className="flex shrink-0 flex-col border-b lg:h-full lg:w-[440px] lg:border-r lg:border-b-0"
+      >
+        <div className="flex-1 space-y-6 px-5 py-6 [scrollbar-width:thin] sm:px-6 lg:overflow-y-auto">
           <div>
             <h1 className="text-2xl font-bold tracking-tight">Studio</h1>
             <p className="mt-1 text-sm text-muted-foreground">Tạo ảnh, video, giọng đọc và nhạc bằng AI.</p>
           </div>
 
-          <div className="flex flex-wrap gap-1 rounded-xl bg-muted p-1">
+          <div className="grid gap-1 rounded-xl bg-muted p-1" style={{ gridTemplateColumns: `repeat(${modes.length}, 1fr)` }}>
             {modes.map((m) => (
               <button
                 key={m}
                 type="button"
                 onClick={() => selectMode(m)}
                 className={cn(
-                  "flex-1 rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors",
+                  "rounded-lg px-2 py-1.5 text-sm font-medium whitespace-nowrap transition-colors",
                   mode === m ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -242,28 +253,14 @@ export function StudioClient({
 
           <div className="space-y-1.5">
             <p className="text-sm font-medium">Model</p>
-            <select
+            <OptionPicker
               value={modelId}
-              onChange={(e) => selectModel(e.target.value)}
-              className="h-10 w-full rounded-lg border border-input bg-transparent px-2 text-sm dark:bg-input/30"
-            >
-              {modeModels.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.name}
-                  {m.providerName ? ` · ${m.providerName}` : ""}
-                </option>
-              ))}
-            </select>
-            {model && (
-              <p className="text-xs text-muted-foreground">
-                {model.tag && <span className="mr-1 rounded bg-muted px-1.5 py-0.5">{model.tag}</span>}
-                {model.priceUsd !== null && (
-                  <>
-                    từ {formatUsdVnd(model.priceUsd)} / {UNIT_LABELS[model.unit ?? ""] ?? model.unit}
-                  </>
-                )}
-              </p>
-            )}
+              options={modelOptions}
+              onChange={(id) => selectModel(id)}
+              placeholder="Chọn model"
+              searchPlaceholder="Tìm model…"
+              ariaLabel="Chọn model"
+            />
           </div>
 
           {model && (
@@ -273,7 +270,7 @@ export function StudioClient({
                   {promptControl ? controlLabel(promptControl, model.mode) : "Mô tả (prompt)"}
                   {promptControl?.required && <span className="text-primary"> *</span>}
                 </p>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs text-muted-foreground tabular-nums">
                   {prompt.length}/{MAX_PROMPT}
                 </span>
               </div>
@@ -292,7 +289,7 @@ export function StudioClient({
                       ? "VD: Cận cảnh ly cà phê sữa đá trên bàn gỗ, hơi nước ngưng tụ, máy quay lia chậm, ánh nắng sớm…"
                       : "Mô tả chi tiết điều bạn muốn tạo…"
                 }
-                className="resize-y"
+                className="min-h-28 resize-y"
               />
             </div>
           )}
@@ -300,16 +297,16 @@ export function StudioClient({
           {primary.map(renderControl)}
 
           {extra.length > 0 && (
-            <div className="space-y-4">
+            <div className="space-y-5 rounded-xl border">
               <button
                 type="button"
                 onClick={() => setAdvanced((v) => !v)}
-                className="flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground"
+                className="flex w-full items-center justify-between px-3 py-2.5 text-sm font-medium text-muted-foreground hover:text-foreground"
               >
-                <ChevronDown className={cn("size-4 transition-transform", advanced && "rotate-180")} />
                 Tuỳ chọn nâng cao ({extra.length})
+                <ChevronDown className={cn("size-4 transition-transform", advanced && "rotate-180")} />
               </button>
-              {advanced && extra.map(renderControl)}
+              {advanced && <div className="space-y-5 px-3 pb-3">{extra.map(renderControl)}</div>}
             </div>
           )}
 
@@ -318,25 +315,33 @@ export function StudioClient({
               Chưa hỗ trợ tải lên: {unsupportedFiles.map((c) => controlLabel(c, model!.mode)).join(", ")}.
             </p>
           )}
+        </div>
 
-          <div className="sticky bottom-0 -mx-1 space-y-2 bg-background/95 px-1 pt-2 pb-4 backdrop-blur lg:pb-6">
-            {missing.length > 0 && (
-              <p className="text-xs text-destructive">Cần thêm: {missing.map((c) => controlLabel(c, model!.mode)).join(", ")}</p>
-            )}
-            <Button type="submit" disabled={!canSubmit} className="h-11 w-full text-base">
-              {submitting ? <Loader2 className="animate-spin" /> : <Sparkles />}
-              Tạo {mode === "sfx" ? "SFX" : mode ? MEDIA_MODE_LABELS[mode].toLowerCase() : ""}
-            </Button>
-            <p className="text-center text-xs text-muted-foreground">
-              {estimate !== null ? <>Chi phí ước tính ≈ {formatUsdVnd(estimate)}</> : "Chi phí tính theo kết quả thực tế"}
-              {" · "}Ctrl + Enter để tạo
-            </p>
+        <div className="sticky bottom-0 space-y-2 border-t bg-background/95 px-5 py-4 backdrop-blur sm:px-6 lg:static">
+          {missing.length > 0 && (
+            <p className="text-xs text-destructive">Cần thêm: {missing.map((c) => controlLabel(c, model!.mode)).join(", ")}</p>
+          )}
+          <Button type="submit" disabled={!canSubmit} className="h-11 w-full text-base">
+            {submitting ? <Loader2 className="animate-spin" /> : <Sparkles />}
+            Tạo {mode === "sfx" ? "SFX" : mode ? MEDIA_MODE_LABELS[mode].toLowerCase() : ""}
+          </Button>
+          <p className="flex justify-between gap-2 text-xs text-muted-foreground">
+            <span>
+              {estimate !== null ? <>Ước tính ≈ {formatUsdVnd(estimate)}</> : "Chi phí tính theo kết quả thực tế"}
+            </span>
+            <span className="hidden sm:inline">Ctrl + Enter để tạo</span>
+          </p>
+        </div>
+      </form>
+
+      {/* ------------------------------------------------ Thư viện */}
+      <section className="min-w-0 flex-1 px-5 py-6 [scrollbar-width:thin] sm:px-6 lg:overflow-y-auto">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="font-heading text-2xl font-bold tracking-tight">Thư viện</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Kết quả tự hiện ở đây khi tạo xong.</p>
           </div>
-        </form>
-
-        {/* ------------------------------------------------ Thư viện */}
-        <section className="min-w-0 flex-1 lg:overflow-y-auto lg:py-6">
-          <div className="mb-4 flex items-center gap-1 rounded-xl bg-muted p-1 sm:w-fit">
+          <div className="flex items-center gap-1 rounded-xl bg-muted p-1">
             {(
               [
                 ["mine", `Của tôi (${mine.length})`],
@@ -348,7 +353,7 @@ export function StudioClient({
                 type="button"
                 onClick={() => setTab(key)}
                 className={cn(
-                  "flex-1 rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors",
+                  "rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors",
                   tab === key ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground",
                 )}
               >
@@ -356,27 +361,28 @@ export function StudioClient({
               </button>
             ))}
           </div>
+        </div>
 
-          {gallery.length === 0 ? (
-            <div className="flex h-60 items-center justify-center rounded-2xl border border-dashed text-sm text-muted-foreground">
-              {tab === "mine" ? "Chưa có kết quả nào — nhập prompt và bấm Tạo." : "Chưa ai chia sẻ kết quả nào."}
-            </div>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {gallery.map((g) => (
-                <GenerationCard
-                  key={g.id}
-                  generation={g}
-                  mine={g.userId === userId}
-                  onReuse={reuse}
-                  onToggleShare={toggleShare}
-                  onDelete={remove}
-                />
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
+        {gallery.length === 0 ? (
+          <div className="flex min-h-72 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed p-6 text-center text-sm text-muted-foreground">
+            <ImageIcon className="size-8 text-muted-foreground/50" />
+            {tab === "mine" ? "Chưa có kết quả nào — nhập prompt bên trái và bấm Tạo." : "Chưa ai chia sẻ kết quả nào."}
+          </div>
+        ) : (
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4">
+            {gallery.map((g) => (
+              <GenerationCard
+                key={g.id}
+                generation={g}
+                mine={g.userId === userId}
+                onReuse={reuse}
+                onToggleShare={toggleShare}
+                onDelete={remove}
+              />
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
