@@ -41,7 +41,7 @@ npm install
 2. Mở file [supabase/migrations/0001_init.sql](supabase/migrations/0001_init.sql), copy **toàn bộ**, dán vào, bấm **Run**. Thấy `Success` là được.
 3. Tạo query mới, làm tương tự với [supabase/migrations/0002_seed.sql](supabase/migrations/0002_seed.sql) (4 trợ lý kịch bản + 3 prompt mẫu).
 4. Tiếp tục với [supabase/migrations/0003_open_signup_keys_models.sql](supabase/migrations/0003_open_signup_keys_models.sql) (mở đăng ký tự do, bảng API key và bảng model).
-5. Rồi [supabase/migrations/0004_custom_providers.sql](supabase/migrations/0004_custom_providers.sql) (nhà cung cấp bên thứ 3 như Nexrall) và [0005_custom_provider_image_format.sql](supabase/migrations/0005_custom_provider_image_format.sql) (kiểu gửi ảnh), [0006_personal_ai.sql](supabase/migrations/0006_personal_ai.sql) (API key + model riêng cho từng người).
+5. Rồi [supabase/migrations/0004_custom_providers.sql](supabase/migrations/0004_custom_providers.sql) (nhà cung cấp bên thứ 3 như Livecode) và [0005_custom_provider_image_format.sql](supabase/migrations/0005_custom_provider_image_format.sql) (kiểu gửi ảnh), [0006_personal_ai.sql](supabase/migrations/0006_personal_ai.sql) (API key + model riêng cho từng người).
 
 ### 2.3 Đặt tài khoản Chủ (BẮT BUỘC)
 App có 2 cấp quyền:
@@ -119,21 +119,21 @@ npm run build       # build bản production
 - Sau khi lưu, app chỉ hiện 4 ký tự cuối. Muốn đổi key thì dán key mới đè lên.
 - Dự phòng: vẫn có thể đặt key bằng biến môi trường `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`. Key nhập trong app được ưu tiên.
 
-### Nhà cung cấp bên thứ 3 (VD Nexrall)
+### Nhà cung cấp bên thứ 3 (VD Livecode)
 Bên trung gian có API kiểu OpenAI (`POST <Base URL>/chat/completions`). **Quản trị → API key → Nhà cung cấp khác → Thêm nhà cung cấp**:
-- **Tên**: hiện làm nhóm trong menu chọn model (VD `Nexrall`).
-- **Base URL**: phần trước `/chat/completions` (VD `https://api.nexrall.com/api/v1`).
-- **API key**: key họ cấp (Nexrall: `nx_live_…`), lưu mã hoá như key chính hãng.
-- **Hỗ trợ streaming**: tắt nếu họ không hỗ trợ — khi đó câu trả lời hiện ra một lần khi AI viết xong (Nút Stop vẫn dùng được). Nexrall hiện **chưa** hỗ trợ streaming.
+- **Tên**: hiện làm nhóm trong menu chọn model (VD `Livecode`).
+- **Base URL**: phần trước `/chat/completions` (Livecode: xem trong trang tài liệu API của Livecode).
+- **API key**: key họ cấp (Livecode: `nx_live_…`), lưu mã hoá như key chính hãng.
+- **Hỗ trợ streaming**: tắt nếu họ không hỗ trợ — khi đó câu trả lời hiện ra một lần khi AI viết xong (Nút Stop vẫn dùng được). Livecode hiện **chưa** hỗ trợ streaming.
 
 Sau đó vào tab **Model → Thêm model**, ô *Nhà cung cấp* chọn tên vừa tạo, *Model ID* điền đúng tên model của họ (VD `claude-haiku-5-5`).
-Nếu nhà cung cấp trả chi phí thật mỗi lần gọi (Nexrall: `charge_usd`) thì app dùng số đó; không có thì tính theo giá bạn điền.
+Nếu nhà cung cấp trả chi phí thật mỗi lần gọi (Livecode: `charge_usd`) thì app dùng số đó; không có thì tính theo giá bạn điền.
 
-- **Kiểu gửi ảnh**: Nexrall chỉ nhận ảnh dạng Anthropic (`"type": "image"`) dù endpoint là kiểu OpenAI → chọn *Kiểu Anthropic*. Nhà cung cấp khác thường dùng *Kiểu OpenAI*. Chọn sai thì model báo lỗi hoặc trả lời như không thấy ảnh.
+- **Kiểu gửi ảnh**: Livecode chỉ nhận ảnh dạng Anthropic (`"type": "image"`) dù endpoint là kiểu OpenAI → chọn *Kiểu Anthropic*. Nhà cung cấp khác thường dùng *Kiểu OpenAI*. Chọn sai thì model báo lỗi hoặc trả lời như không thấy ảnh.
 
 ### API key + model riêng của từng người — trang **AI của tôi**
 Mọi người (kể cả Chủ) vào sidebar **AI của tôi**:
-1. **Thêm nhà cung cấp**: chọn *Loại* — Anthropic / OpenAI / Google (chỉ cần dán key) hoặc *Bên thứ 3* (thêm Base URL, streaming, kiểu gửi ảnh như Nexrall) → dán API key → Lưu.
+1. **Thêm nhà cung cấp**: chọn *Loại* — Anthropic / OpenAI / Google (chỉ cần dán key) hoặc *Bên thứ 3* (thêm Base URL, streaming, kiểu gửi ảnh như Livecode) → dán API key → Lưu.
 2. **Thêm model**: chọn nhà cung cấp vừa tạo, điền Model ID + tên hiển thị.
 
 Model riêng hiện trong menu chọn model với nhóm *“Tên (riêng)”*, **chỉ người đó thấy** và **tính tiền vào key của họ**. Model chung của Chủ vẫn dùng bình thường. Model riêng chỉ được dùng key riêng của chính người đó (không dùng được key chung của Chủ) — database chặn việc này.

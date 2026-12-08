@@ -1,7 +1,7 @@
 -- =====================================================================
 -- 0005 — Kiểu gửi ảnh của nhà cung cấp bên thứ 3
 --   'openai'    : {"type":"image_url","image_url":{"url":"data:..."}}  (chuẩn OpenAI)
---   'anthropic' : {"type":"image","source":{"type":"base64",...}}      (Nexrall chỉ nhận kiểu này)
+--   'anthropic' : {"type":"image","source":{"type":"base64",...}}      (Livecode chỉ nhận kiểu này)
 -- Chạy lại nhiều lần được.
 -- =====================================================================
 

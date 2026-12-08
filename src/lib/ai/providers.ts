@@ -214,7 +214,7 @@ export function pickDefaultModelId(models: PublicModel[]): string {
   return preferred?.id ?? models.find((m) => m.available)?.id ?? models[0]?.id ?? "";
 }
 
-/** Key trong providerMetadata chứa chi phí thật do nhà cung cấp bên thứ 3 trả về (vd Nexrall: charge_usd) */
+/** Key trong providerMetadata chứa chi phí thật do nhà cung cấp bên thứ 3 trả về (vd Livecode: charge_usd) */
 export const CUSTOM_METADATA_KEY = "custom";
 
 function readCharge(body: unknown): number | undefined {
@@ -227,7 +227,7 @@ function readCharge(body: unknown): number | undefined {
 
 /**
  * Đổi ảnh dạng OpenAI (image_url) sang dạng Anthropic (image + source) trong body request.
- * Dùng cho nhà cung cấp chỉ nhận kiểu Anthropic dù endpoint là /chat/completions (vd Nexrall).
+ * Dùng cho nhà cung cấp chỉ nhận kiểu Anthropic dù endpoint là /chat/completions (vd Livecode).
  */
 function toAnthropicImages(body: Record<string, unknown>): Record<string, unknown> {
   if (!Array.isArray(body.messages)) return body;

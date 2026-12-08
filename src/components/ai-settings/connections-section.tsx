@@ -196,7 +196,7 @@ function ConnectionDialog({
             <Input
               value={f.name}
               onChange={(e) => set("name", e.target.value)}
-              placeholder={thirdParty ? "VD: Nexrall" : "VD: Claude của tôi"}
+              placeholder={thirdParty ? "VD: Livecode" : "VD: Claude của tôi"}
               required
               maxLength={60}
             />
@@ -206,7 +206,7 @@ function ConnectionDialog({
               <Input
                 value={f.baseUrl ?? ""}
                 onChange={(e) => set("baseUrl", e.target.value)}
-                placeholder="VD: https://api.nexrall.com/api/v1"
+                placeholder="VD: https://api.example.com/v1"
                 required
                 className="font-mono"
               />
@@ -226,7 +226,7 @@ function ConnectionDialog({
               <Toggle
                 checked={f.supportsStreaming ?? false}
                 onChange={(v) => set("supportsStreaming", v)}
-                label="Hỗ trợ streaming (chữ chạy dần) — Nexrall: tắt"
+                label="Hỗ trợ streaming (chữ chạy dần) — Livecode: tắt"
               />
               <Field label="Kiểu gửi ảnh">
                 <select
@@ -235,7 +235,7 @@ function ConnectionDialog({
                   className={selectClass}
                 >
                   <option value="openai">Kiểu OpenAI (image_url) — chuẩn phổ biến</option>
-                  <option value="anthropic">Kiểu Anthropic (image + source) — Nexrall dùng kiểu này</option>
+                  <option value="anthropic">Kiểu Anthropic (image + source) — Livecode dùng kiểu này</option>
                 </select>
               </Field>
             </>

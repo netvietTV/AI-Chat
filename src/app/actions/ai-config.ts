@@ -78,7 +78,7 @@ const connectionSchema = z
       c.kind === "openai_compatible" ? c.baseUrl.replace(/\/+$/, "").replace(/\/chat\/completions$/, "") : null,
   }))
   .refine((c) => c.baseUrl === null || isPublicHttpsUrl(c.baseUrl), {
-    message: "Base URL phải là địa chỉ https:// công khai (VD https://api.nexrall.com/api/v1)",
+    message: "Base URL phải là địa chỉ https:// công khai (VD https://api.example.com/v1)",
   });
 
 export type ConnectionInput = z.input<typeof connectionSchema>;

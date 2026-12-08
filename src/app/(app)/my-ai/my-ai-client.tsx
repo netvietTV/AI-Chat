@@ -27,7 +27,7 @@ export function MyAiClient({
           connections={connections}
           encryptionReady={encryptionReady}
           title="1. Nhà cung cấp & API key"
-          description="Key hãng chính thức (Anthropic, OpenAI, Google) hoặc bên thứ 3 như Nexrall."
+          description="Key hãng chính thức (Anthropic, OpenAI, Google) hoặc bên thứ 3 như Livecode."
         />
         <div className="space-y-4">
           <h2 className="font-heading text-lg font-semibold">2. Model của tôi</h2>

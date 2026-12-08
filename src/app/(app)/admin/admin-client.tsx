@@ -56,7 +56,7 @@ export function AdminClient({
                 connections={connections}
                 encryptionReady={encryptionReady}
                 title="Nhà cung cấp khác (dùng chung)"
-                description="Bên thứ 3 như Nexrall, hoặc thêm key hãng chính thức. Cả team dùng được model của các nhà cung cấp này."
+                description="Bên thứ 3 như Livecode, hoặc thêm key hãng chính thức. Cả team dùng được model của các nhà cung cấp này."
               />
             </div>
           </TabsContent>

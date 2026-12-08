@@ -35,7 +35,7 @@ export interface ModelConfig {
   customProviderId: string | null;
   /** null = model chung của team; có giá trị = model riêng của user đó */
   ownerId: string | null;
-  /** Tên nhà cung cấp hiển thị (VD "Anthropic (Claude)", "Nexrall") */
+  /** Tên nhà cung cấp hiển thị (VD "Anthropic (Claude)", "Livecode") */
   providerLabel: string;
   /** Số token tối đa của context window */
   contextWindow: number;

@@ -1,6 +1,6 @@
 -- =====================================================================
 -- 0004 — Nhà cung cấp bên thứ 3 (API kiểu OpenAI /chat/completions)
---   VD: Nexrall — Base URL https://api.nexrall.com/api/v1, key nx_live_…
+--   VD: Livecode — Base URL lấy trong trang tài liệu API của Livecode, key nx_live_…
 --   * custom_providers: tên, Base URL, key đã mã hoá, có hỗ trợ streaming không.
 --   * ai_models: thêm provider 'custom' + custom_provider_id,
 --     tách "id trong app" (khoá chính, không đổi) và "api_model_id" (tên gửi lên API)
