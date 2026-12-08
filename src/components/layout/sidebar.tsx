@@ -16,6 +16,7 @@ import {
   PinOff,
   Search,
   ShieldCheck,
+  Sparkles,
   SquarePen,
   Trash2,
   X,
@@ -122,6 +123,7 @@ export function Sidebar({
   const navItems = [
     { href: "/assistants", label: "Trợ lý", icon: Bot },
     { href: "/prompts", label: "Thư viện prompt", icon: BookText },
+    { href: "/studio", label: "Studio", icon: Sparkles },
     { href: "/my-ai", label: "AI của tôi", icon: Cpu },
     ...(user.role === "admin" ? [{ href: "/admin", label: "Quản trị", icon: ShieldCheck }] : []),
   ];

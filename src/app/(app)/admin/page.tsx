@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isEncryptionConfigured } from "@/lib/crypto";
 import { getModelConfigs, PROVIDER_ENV } from "@/lib/ai/providers";
 import { PROVIDERS } from "@/models.config";
+import { getMediaModels } from "@/lib/media/data";
 import { AdminClient, type ConnectionRow, type KeyStatus, type MemberRow } from "./admin-client";
 import type { Profile } from "@/lib/types";
 
@@ -10,7 +11,7 @@ export default async function AdminPage() {
   await requireAdmin();
   const supabase = await createClient();
 
-  const [allModels, { data: keyRows }, { data: customRows }, { data: profiles }, { data: owners }] = await Promise.all([
+  const [allModels, { data: keyRows }, { data: customRows }, { data: profiles }, { data: owners }, mediaModels] = await Promise.all([
     getModelConfigs(),
     supabase.from("provider_keys").select("provider, key_hint, updated_at"),
     supabase
@@ -20,6 +21,7 @@ export default async function AdminPage() {
       .order("created_at", { ascending: true }),
     supabase.from("profiles").select("*").order("created_at", { ascending: true }),
     supabase.from("allowed_emails").select("email").eq("role", "admin"),
+    getMediaModels(true),
   ]);
 
   // Chỉ gửi xuống client: 4 ký tự cuối + có/không có key — không bao giờ gửi key thật
@@ -63,6 +65,8 @@ export default async function AdminPage() {
       connections={connections}
       models={models}
       members={members}
+      mediaModels={mediaModels}
+      mediaProviders={connections.filter((c) => c.kind === "openai_compatible").map((c) => ({ id: c.id, name: c.name }))}
       encryptionReady={isEncryptionConfigured()}
     />
   );

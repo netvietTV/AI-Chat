@@ -10,6 +10,8 @@ import { deleteProviderKey, saveProviderKey } from "@/app/actions/admin";
 import { PROVIDER_LABELS, type ModelConfig } from "@/models.config";
 import { ConnectionsSection } from "@/components/ai-settings/connections-section";
 import { ModelsSection } from "@/components/ai-settings/models-section";
+import { MediaSection, type MediaProviderOption } from "@/components/ai-settings/media-section";
+import type { MediaModel } from "@/lib/media/types";
 import { dateFmt, useAction, type ConnectionRow, type KeyStatus } from "@/components/ai-settings/shared";
 
 export type { ConnectionRow, KeyStatus };
@@ -27,12 +29,16 @@ export function AdminClient({
   connections,
   models,
   members,
+  mediaModels,
+  mediaProviders,
   encryptionReady,
 }: {
   keys: KeyStatus[];
   connections: ConnectionRow[];
   models: ModelConfig[];
   members: MemberRow[];
+  mediaModels: (MediaModel & { customProviderId: string })[];
+  mediaProviders: MediaProviderOption[];
   encryptionReady: boolean;
 }) {
   return (
@@ -46,6 +52,7 @@ export function AdminClient({
           <TabsList>
             <TabsTrigger value="keys">API key</TabsTrigger>
             <TabsTrigger value="models">Model</TabsTrigger>
+            <TabsTrigger value="media">Media</TabsTrigger>
             <TabsTrigger value="members">Thành viên ({members.length})</TabsTrigger>
           </TabsList>
           <TabsContent value="keys" className="pt-4">
@@ -62,6 +69,9 @@ export function AdminClient({
           </TabsContent>
           <TabsContent value="models" className="pt-4">
             <ModelsSection scope="shared" models={models} keys={keys} connections={connections} />
+          </TabsContent>
+          <TabsContent value="media" className="pt-4">
+            <MediaSection providers={mediaProviders} models={mediaModels} />
           </TabsContent>
           <TabsContent value="members" className="pt-4">
             <MembersSection members={members} />

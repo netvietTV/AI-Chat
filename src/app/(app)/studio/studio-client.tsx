@@ -1,0 +1,382 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, Loader2, Sparkles } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { ControlField, ImageFilesField, type UploadedFile } from "@/components/studio/control-field";
+import { GenerationCard } from "@/components/studio/generation-card";
+import { deleteGeneration, setGenerationShared } from "@/app/actions/media";
+import {
+  controlLabel,
+  estimateCostUsd,
+  formatUsdVnd,
+  isFileControl,
+  isImageFileControl,
+  isTerminal,
+  MEDIA_MODE_LABELS,
+  MEDIA_MODES,
+  UNIT_LABELS,
+  type MediaControl,
+  type MediaGeneration,
+  type MediaMode,
+  type MediaModel,
+} from "@/lib/media/types";
+import { cn } from "@/lib/utils";
+
+const MAX_PROMPT = 3500;
+/** Tuỳ chọn hiện ngay; còn lại nằm trong "Tuỳ chọn nâng cao" */
+const PRIMARY_KEYS = new Set(["aspect", "resolution", "duration", "count", "voice", "lyrics", "instrumental", "syncAudio"]);
+const POLL_MS = 4000;
+
+function defaultsOf(model: MediaModel | undefined) {
+  const v: Record<string, unknown> = {};
+  for (const c of model?.controls ?? []) {
+    if (c.key !== "prompt" && !isFileControl(c) && c.default !== undefined && c.default !== null) v[c.key] = c.default;
+  }
+  return v;
+}
+
+export function StudioClient({
+  models,
+  initialMine,
+  initialShared,
+  userId,
+  initialPrompt,
+  initialMode,
+}: {
+  models: MediaModel[];
+  initialMine: MediaGeneration[];
+  initialShared: MediaGeneration[];
+  userId: string;
+  initialPrompt: string;
+  initialMode: MediaMode | null;
+}) {
+  const modes = MEDIA_MODES.filter((m) => models.some((x) => x.mode === m));
+  const [mode, setMode] = useState<MediaMode | undefined>(
+    initialMode && modes.includes(initialMode) ? initialMode : modes[0],
+  );
+  const modeModels = models.filter((m) => m.mode === mode);
+  const [modelId, setModelId] = useState(modeModels[0]?.id ?? "");
+  const model = models.find((m) => m.id === modelId);
+  const [prompt, setPrompt] = useState(initialPrompt);
+  const [values, setValues] = useState<Record<string, unknown>>(() => defaultsOf(model));
+  const [files, setFiles] = useState<Record<string, UploadedFile[]>>({});
+  const [advanced, setAdvanced] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [tab, setTab] = useState<"mine" | "shared">("mine");
+  const [mine, setMine] = useState(initialMine);
+  const [shared, setShared] = useState(initialShared);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  function selectModel(id: string, keep?: Record<string, unknown>) {
+    const m = models.find((x) => x.id === id);
+    setModelId(id);
+    setValues({ ...defaultsOf(m), ...(keep ?? {}) });
+    setFiles({});
+  }
+
+  function selectMode(next: MediaMode) {
+    setMode(next);
+    const first = models.find((m) => m.mode === next);
+    if (first) selectModel(first.id);
+  }
+
+  // Tự cập nhật các lượt đang chạy của mình
+  const pendingIds = useMemo(() => mine.filter((g) => !isTerminal(g.status)).map((g) => g.id), [mine]);
+  useEffect(() => {
+    if (pendingIds.length === 0) return;
+    const timer = setInterval(async () => {
+      const updates = await Promise.all(
+        pendingIds.map(async (id) => {
+          try {
+            const res = await fetch(`/api/media/${id}`, { cache: "no-store" });
+            if (!res.ok) return null;
+            return ((await res.json()) as { generation: MediaGeneration }).generation;
+          } catch {
+            return null;
+          }
+        }),
+      );
+      const byId = new Map(updates.filter(Boolean).map((g) => [g!.id, g!]));
+      if (byId.size === 0) return;
+      setMine((list) => list.map((g) => byId.get(g.id) ?? g));
+      for (const g of byId.values()) {
+        if (g.status === "succeeded") toast.success(`${g.modelName}: đã tạo xong.`);
+        else if (g.status === "failed" || g.status === "expired") toast.error(`${g.modelName}: tạo không thành công.`);
+      }
+    }, POLL_MS);
+    return () => clearInterval(timer);
+  }, [pendingIds]);
+
+  const controls = (model?.controls ?? []).filter((c) => c.key !== "prompt" && (!isFileControl(c) || isImageFileControl(c)));
+  const primary = controls.filter((c) => PRIMARY_KEYS.has(c.key) || isImageFileControl(c) || c.required);
+  const extra = controls.filter((c) => !primary.includes(c));
+  const promptControl = model?.controls.find((c) => c.key === "prompt");
+  const unsupportedFiles = (model?.controls ?? []).filter((c) => isFileControl(c) && !isImageFileControl(c));
+  const estimate = model ? estimateCostUsd(model, values, prompt) : null;
+  const missing = controls.filter((c) =>
+    c.required ? (isFileControl(c) ? !(files[c.key]?.length ?? 0) : values[c.key] === undefined) : false,
+  );
+  const canSubmit =
+    Boolean(model) && !submitting && (!promptControl?.required || prompt.trim().length > 0) && missing.length === 0;
+
+  async function submit(e?: React.FormEvent) {
+    e?.preventDefault();
+    if (!model || !canSubmit) return;
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/media", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          modelId: model.id,
+          prompt: prompt.trim(),
+          params: values,
+          files: Object.fromEntries(Object.entries(files).map(([k, list]) => [k, list.map((f) => f.path)])),
+        }),
+      });
+      const body = (await res.json().catch(() => ({}))) as { generation?: MediaGeneration; error?: string };
+      if (body.generation) {
+        setMine((list) => [body.generation!, ...list]);
+        setTab("mine");
+      }
+      if (!res.ok) toast.error(body.error ?? "Không tạo được. Thử lại.");
+      else toast.success("Đã gửi yêu cầu — kết quả sẽ hiện ở bên phải.");
+    } catch {
+      toast.error("Mất kết nối. Kiểm tra mạng rồi thử lại.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function reuse(g: MediaGeneration) {
+    const m = models.find((x) => x.id === g.modelId);
+    if (!m) return toast.error("Model này không còn được bật.");
+    setMode(m.mode);
+    selectModel(m.id, g.params);
+    setPrompt(g.prompt);
+    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function toggleShare(g: MediaGeneration) {
+    const r = await setGenerationShared(g.id, !g.shared);
+    if (!r.ok) return toast.error(r.error);
+    const next = { ...g, shared: !g.shared };
+    setMine((list) => list.map((x) => (x.id === g.id ? next : x)));
+    setShared((list) => (next.shared ? [next, ...list.filter((x) => x.id !== g.id)] : list.filter((x) => x.id !== g.id)));
+    toast.success(next.shared ? "Đã chia sẻ cho team." : "Đã huỷ chia sẻ.");
+  }
+
+  async function remove(g: MediaGeneration) {
+    if (!confirm("Xoá kết quả này khỏi thư viện?")) return;
+    const r = await deleteGeneration(g.id);
+    if (!r.ok) return toast.error(r.error);
+    setMine((list) => list.filter((x) => x.id !== g.id));
+    setShared((list) => list.filter((x) => x.id !== g.id));
+  }
+
+  const renderControl = (c: MediaControl) =>
+    isImageFileControl(c) ? (
+      <ImageFilesField
+        key={c.key}
+        control={c}
+        mode={model!.mode}
+        files={files[c.key] ?? []}
+        onChange={(list) => setFiles((f) => ({ ...f, [c.key]: list }))}
+      />
+    ) : (
+      <ControlField
+        key={c.key}
+        control={c}
+        mode={model!.mode}
+        value={values[c.key]}
+        onChange={(v) => setValues((prev) => ({ ...prev, [c.key]: v }))}
+      />
+    );
+
+  const gallery = tab === "mine" ? mine : shared;
+
+  if (models.length === 0) {
+    return (
+      <div className="flex h-full items-center justify-center p-6 text-center text-sm text-muted-foreground">
+        <div className="max-w-sm space-y-2">
+          <Sparkles className="mx-auto size-8 text-primary" />
+          <p className="font-heading text-lg font-semibold text-foreground">Studio chưa có model nào</p>
+          <p>Chủ tài khoản vào Quản trị → Media để chọn model tạo ảnh, video, âm thanh cho team.</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="h-full overflow-y-auto lg:overflow-hidden">
+      <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6 sm:px-6 lg:h-full lg:flex-row lg:py-0">
+        {/* ------------------------------------------------ Form tạo */}
+        <form
+          ref={formRef}
+          onSubmit={submit}
+          className="flex shrink-0 flex-col gap-5 lg:w-[400px] lg:overflow-y-auto lg:py-6 lg:pr-2"
+        >
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Studio</h1>
+            <p className="mt-1 text-sm text-muted-foreground">Tạo ảnh, video, giọng đọc và nhạc bằng AI.</p>
+          </div>
+
+          <div className="flex flex-wrap gap-1 rounded-xl bg-muted p-1">
+            {modes.map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => selectMode(m)}
+                className={cn(
+                  "flex-1 rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors",
+                  mode === m ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {MEDIA_MODE_LABELS[m]}
+              </button>
+            ))}
+          </div>
+
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium">Model</p>
+            <select
+              value={modelId}
+              onChange={(e) => selectModel(e.target.value)}
+              className="h-10 w-full rounded-lg border border-input bg-transparent px-2 text-sm dark:bg-input/30"
+            >
+              {modeModels.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                  {m.providerName ? ` · ${m.providerName}` : ""}
+                </option>
+              ))}
+            </select>
+            {model && (
+              <p className="text-xs text-muted-foreground">
+                {model.tag && <span className="mr-1 rounded bg-muted px-1.5 py-0.5">{model.tag}</span>}
+                {model.priceUsd !== null && (
+                  <>
+                    từ {formatUsdVnd(model.priceUsd)} / {UNIT_LABELS[model.unit ?? ""] ?? model.unit}
+                  </>
+                )}
+              </p>
+            )}
+          </div>
+
+          {model && (
+            <div className="space-y-1.5">
+              <div className="flex items-baseline justify-between">
+                <p className="text-sm font-medium">
+                  {promptControl ? controlLabel(promptControl, model.mode) : "Mô tả (prompt)"}
+                  {promptControl?.required && <span className="text-primary"> *</span>}
+                </p>
+                <span className="text-xs text-muted-foreground">
+                  {prompt.length}/{MAX_PROMPT}
+                </span>
+              </div>
+              <Textarea
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) void submit();
+                }}
+                rows={5}
+                maxLength={MAX_PROMPT}
+                placeholder={
+                  model.mode === "speech"
+                    ? "Dán đoạn kịch bản cần đọc…"
+                    : model.mode === "video"
+                      ? "VD: Cận cảnh ly cà phê sữa đá trên bàn gỗ, hơi nước ngưng tụ, máy quay lia chậm, ánh nắng sớm…"
+                      : "Mô tả chi tiết điều bạn muốn tạo…"
+                }
+                className="resize-y"
+              />
+            </div>
+          )}
+
+          {primary.map(renderControl)}
+
+          {extra.length > 0 && (
+            <div className="space-y-4">
+              <button
+                type="button"
+                onClick={() => setAdvanced((v) => !v)}
+                className="flex items-center gap-1 text-sm font-medium text-muted-foreground hover:text-foreground"
+              >
+                <ChevronDown className={cn("size-4 transition-transform", advanced && "rotate-180")} />
+                Tuỳ chọn nâng cao ({extra.length})
+              </button>
+              {advanced && extra.map(renderControl)}
+            </div>
+          )}
+
+          {unsupportedFiles.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Chưa hỗ trợ tải lên: {unsupportedFiles.map((c) => controlLabel(c, model!.mode)).join(", ")}.
+            </p>
+          )}
+
+          <div className="sticky bottom-0 -mx-1 space-y-2 bg-background/95 px-1 pt-2 pb-4 backdrop-blur lg:pb-6">
+            {missing.length > 0 && (
+              <p className="text-xs text-destructive">Cần thêm: {missing.map((c) => controlLabel(c, model!.mode)).join(", ")}</p>
+            )}
+            <Button type="submit" disabled={!canSubmit} className="h-11 w-full text-base">
+              {submitting ? <Loader2 className="animate-spin" /> : <Sparkles />}
+              Tạo {mode === "sfx" ? "SFX" : mode ? MEDIA_MODE_LABELS[mode].toLowerCase() : ""}
+            </Button>
+            <p className="text-center text-xs text-muted-foreground">
+              {estimate !== null ? <>Chi phí ước tính ≈ {formatUsdVnd(estimate)}</> : "Chi phí tính theo kết quả thực tế"}
+              {" · "}Ctrl + Enter để tạo
+            </p>
+          </div>
+        </form>
+
+        {/* ------------------------------------------------ Thư viện */}
+        <section className="min-w-0 flex-1 lg:overflow-y-auto lg:py-6">
+          <div className="mb-4 flex items-center gap-1 rounded-xl bg-muted p-1 sm:w-fit">
+            {(
+              [
+                ["mine", `Của tôi (${mine.length})`],
+                ["shared", `Team chia sẻ (${shared.length})`],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setTab(key)}
+                className={cn(
+                  "flex-1 rounded-lg px-3 py-1.5 text-sm font-medium whitespace-nowrap transition-colors",
+                  tab === key ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {gallery.length === 0 ? (
+            <div className="flex h-60 items-center justify-center rounded-2xl border border-dashed text-sm text-muted-foreground">
+              {tab === "mine" ? "Chưa có kết quả nào — nhập prompt và bấm Tạo." : "Chưa ai chia sẻ kết quả nào."}
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {gallery.map((g) => (
+                <GenerationCard
+                  key={g.id}
+                  generation={g}
+                  mine={g.userId === userId}
+                  onReuse={reuse}
+                  onToggleShare={toggleShare}
+                  onDelete={remove}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}

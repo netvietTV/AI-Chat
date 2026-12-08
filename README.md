@@ -41,7 +41,7 @@ npm install
 2. Mở file [supabase/migrations/0001_init.sql](supabase/migrations/0001_init.sql), copy **toàn bộ**, dán vào, bấm **Run**. Thấy `Success` là được.
 3. Tạo query mới, làm tương tự với [supabase/migrations/0002_seed.sql](supabase/migrations/0002_seed.sql) (4 trợ lý kịch bản + 3 prompt mẫu).
 4. Tiếp tục với [supabase/migrations/0003_open_signup_keys_models.sql](supabase/migrations/0003_open_signup_keys_models.sql) (mở đăng ký tự do, bảng API key và bảng model).
-5. Rồi [supabase/migrations/0004_custom_providers.sql](supabase/migrations/0004_custom_providers.sql) (nhà cung cấp bên thứ 3 như Livecode) và [0005_custom_provider_image_format.sql](supabase/migrations/0005_custom_provider_image_format.sql) (kiểu gửi ảnh), [0006_personal_ai.sql](supabase/migrations/0006_personal_ai.sql) (API key + model riêng cho từng người).
+5. Rồi [supabase/migrations/0004_custom_providers.sql](supabase/migrations/0004_custom_providers.sql) (nhà cung cấp bên thứ 3 như Livecode) và [0005_custom_provider_image_format.sql](supabase/migrations/0005_custom_provider_image_format.sql) (kiểu gửi ảnh), [0006_personal_ai.sql](supabase/migrations/0006_personal_ai.sql) (API key + model riêng cho từng người), [0007_media_studio.sql](supabase/migrations/0007_media_studio.sql) (Studio tạo ảnh, video, âm thanh).
 
 ### 2.3 Đặt tài khoản Chủ (BẮT BUỘC)
 App có 2 cấp quyền:
@@ -146,6 +146,18 @@ Model riêng hiện trong menu chọn model với nhóm *“Tên (riêng)”*, *
 - Công tắc: **Bật** (thành viên chọn được), **Mặc định** (model chọn sẵn khi chat mới), **Nhận ảnh**, **Nhận temperature** (Claude 5.x: tắt — gửi sẽ lỗi).
 
 App không tạo sẵn model nào — thêm model nào thì chỉ model đó hiện cho thành viên. Model thiếu API key hiện chữ đỏ trong menu chọn model và không chọn được.
+
+### Studio — tạo ảnh, video, giọng đọc, nhạc
+Dùng chung API key của nhà cung cấp bên thứ 3 kiểu Livecode (có `POST /generations`). Chủ vào **Quản trị → Media**:
+1. Xem **số dư**, **chi tiêu tháng** và **hạn mức tháng của key** (hạn mức đặt trong trang quản trị của Livecode — app không tự giới hạn từng người).
+2. Bấm **Thêm model** → lọc theo Ảnh / Video / Giọng đọc / Nhạc / SFX, tìm (VD `seedance`, `kling`, `veo`) → tick → **Thêm**. Giá hiển thị là giá theo tài khoản.
+3. Công tắc **Bật/Tắt** để ẩn/hiện model với thành viên. **Cập nhật giá** lấy lại giá + tuỳ chọn mới nhất.
+
+Thành viên vào sidebar **Studio**: chọn loại → model → nhập prompt → chọn tuỳ chọn (tỉ lệ, chất lượng, thời lượng…) → thêm ảnh tham chiếu nếu cần → **Tạo**.
+- Kết quả hiện ở cột phải, tự cập nhật (ảnh vài giây – vài phút, video 1–5 phút). Đóng trang giữa chừng không sao — mở lại sẽ tiếp tục.
+- Mặc định chỉ người tạo thấy; nút **Chia sẻ** đưa kết quả vào tab **Team chia sẻ**.
+- Ảnh tham chiếu lưu riêng tư trên Supabase; app chỉ đưa cho nhà cung cấp **link tạm 1 giờ**.
+- Tạo thất bại / hết thời gian chờ thì nhà cung cấp **không trừ tiền**.
 
 ## 6. Kiểm tra từng tính năng
 
