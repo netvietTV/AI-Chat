@@ -85,7 +85,11 @@ export interface CurrentUser {
 export interface PublicModel {
   id: string;
   label: string;
+  /** Tên model gửi lên API — dùng để nhóm theo hãng (claude-…, gpt-…) */
+  apiModelId: string;
   provider: "anthropic" | "openai" | "google" | "custom";
+  inputPricePerMTok: number;
+  outputPricePerMTok: number;
   /** Tên nhà cung cấp để nhóm trong menu chọn model */
   providerLabel: string;
   /** Model riêng của user hiện tại (dùng key của chính họ) */

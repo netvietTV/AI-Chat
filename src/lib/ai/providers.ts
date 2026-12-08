@@ -191,8 +191,11 @@ export async function getPublicModels(): Promise<PublicModel[]> {
       return {
         id: m.id,
         label: m.label,
+        apiModelId: m.apiModelId,
         provider: m.provider,
         providerLabel: m.providerLabel,
+        inputPricePerMTok: m.inputPricePerMTok,
+        outputPricePerMTok: m.outputPricePerMTok,
         personal: m.ownerId !== null,
         description: m.description,
         vision: m.vision,

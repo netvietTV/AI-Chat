@@ -243,7 +243,7 @@ export function MessageItem({
                 <RefreshCw className="size-3.5" />
                 <ChevronDown className="size-3" />
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-64">
+              <DropdownMenuContent align="start" className="max-h-80 w-64">
                 <DropdownMenuItem onClick={() => onRegenerate(message.id)}>
                   <RefreshCw />
                   Tạo lại (model đang chọn)
