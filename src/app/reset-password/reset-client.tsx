@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { PasswordForm } from "@/components/auth/password-form";
+import { finishRecovery } from "@/app/actions/password-recovery";
 
 export function ResetPasswordClient({ email }: { email: string }) {
   const router = useRouter();
@@ -12,8 +13,9 @@ export function ResetPasswordClient({ email }: { email: string }) {
         email={email}
         requireCurrent={false}
         submitLabel="Lưu và vào app"
-        onDone={() => {
-          toast.success("Đã đặt mật khẩu mới.");
+        onDone={async () => {
+          await finishRecovery().catch(() => {});
+          toast.success("Đã đặt mật khẩu mới. Các thiết bị khác đã được đăng xuất.");
           router.replace("/");
           router.refresh();
         }}

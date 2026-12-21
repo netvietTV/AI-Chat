@@ -32,7 +32,7 @@ export function PasswordForm({
 }: {
   email: string;
   requireCurrent: boolean;
-  onDone: () => void;
+  onDone: () => void | Promise<void>;
   submitLabel?: string;
 }) {
   const [current, setCurrent] = useState("");
@@ -61,12 +61,15 @@ export function PasswordForm({
       }
     }
     const { error } = await supabase.auth.updateUser({ password: next });
-    setLoading(false);
-    if (error) return setError(translateError(error.message));
+    if (error) {
+      setLoading(false);
+      return setError(translateError(error.message));
+    }
     setCurrent("");
     setNext("");
     setConfirm("");
-    onDone();
+    await onDone();
+    setLoading(false);
   }
 
   return (

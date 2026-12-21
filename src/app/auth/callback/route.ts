@@ -1,10 +1,11 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { RECOVERY_COOKIE, recoveryCookieOptions } from "@/lib/password-recovery";
 
 /** Chỉ cho chuyển tiếp tới các trang nội bộ đã biết (chặn open redirect) */
 const ALLOWED_NEXT = new Set(["/", "/reset-password"]);
 
-/** Supabase chuyển về đây sau khi xác nhận email / bấm link quên mật khẩu */
+/** Supabase chuyển về đây (kiểu PKCE ?code=) sau khi xác nhận email, hoặc link quên mật khẩu kiểu cũ. Link quên mật khẩu mới đi qua /auth/confirm. */
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
@@ -22,7 +23,11 @@ export async function GET(request: Request) {
   if (code) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
-    if (!error) return NextResponse.redirect(`${origin}${next}`);
+    if (!error) {
+      const res = NextResponse.redirect(`${origin}${next}`);
+      if (isRecovery) res.cookies.set(RECOVERY_COOKIE, "1", recoveryCookieOptions);
+      return res;
+    }
   }
 
   return NextResponse.redirect(`${origin}/login?error=${isRecovery ? "reset_expired" : "auth_failed"}`);

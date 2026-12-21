@@ -5,11 +5,11 @@ const ERRORS: Record<string, string> = {
   not_allowed: "Tài khoản của bạn không truy cập được app. Liên hệ Chủ tài khoản.",
   auth_failed: "Đăng nhập không thành công. Vui lòng thử lại.",
   reset_expired:
-    "Link đặt lại mật khẩu đã hết hạn hoặc không hợp lệ (cần mở trên cùng trình duyệt đã yêu cầu). Hãy bấm “Quên mật khẩu?” để gửi lại.",
+    "Link đặt lại mật khẩu đã hết hạn hoặc không hợp lệ. Nhập email bên dưới để gửi link mới.",
 };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
-  const { error } = await searchParams;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; forgot?: string }> }) {
+  const { error, forgot } = await searchParams;
   const errorMessage = error ? (ERRORS[error] ?? ERRORS.auth_failed) : null;
 
   return (
@@ -22,7 +22,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
             <p className="mt-1 text-sm text-muted-foreground">Chat AI đa mô hình cho team marketing & video</p>
           </div>
         </div>
-        <LoginForm initialError={errorMessage} />
+        <LoginForm initialError={errorMessage} initialMode={forgot || error === "reset_expired" ? "forgot" : "signin"} />
         <p className="text-center text-xs text-muted-foreground">Chưa có tài khoản? Chọn tab Đăng ký.</p>
       </div>
     </main>

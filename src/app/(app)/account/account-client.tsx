@@ -16,7 +16,7 @@ export function AccountClient({ email, role }: { email: string; role: string }) 
               Nhập mật khẩu hiện tại để xác minh, rồi đặt mật khẩu mới.
             </p>
           </div>
-          <PasswordForm email={email} requireCurrent onDone={() => toast.success("Đã đổi mật khẩu.")} />
+          <PasswordForm email={email} requireCurrent onDone={() => void toast.success("Đã đổi mật khẩu.")} />
         </section>
       </div>
     </div>

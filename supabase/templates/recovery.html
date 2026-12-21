@@ -1,0 +1,15 @@
+<!-- Dán vào Supabase → Authentication → Emails → Templates → "Reset Password" (xem README) -->
+<!-- Tiêu đề (Subject): Đặt lại mật khẩu NetViet AI Studio -->
+<div style="font-family: Arial, Helvetica, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px; color: #18181b;">
+  <h2 style="margin: 0 0 16px; color: #b91c1c;">Đặt lại mật khẩu</h2>
+  <p>Chào bạn,</p>
+  <p>Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản <strong>{{ .Email }}</strong> trên NetViet AI Studio.</p>
+  <p style="margin: 24px 0;">
+    <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=recovery"
+       style="background: #b91c1c; color: #ffffff; padding: 12px 20px; border-radius: 8px; text-decoration: none; font-weight: bold;">
+      Đặt mật khẩu mới
+    </a>
+  </p>
+  <p style="font-size: 14px; color: #52525b;">Link dùng được 1 lần và hết hạn sau 1 giờ. Mở trên điện thoại hay máy tính đều được.</p>
+  <p style="font-size: 14px; color: #52525b;">Nếu bạn không yêu cầu, hãy bỏ qua email này — mật khẩu của bạn vẫn giữ nguyên.</p>
+</div>

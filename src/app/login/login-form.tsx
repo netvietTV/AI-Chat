@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { Loader2, MailCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -19,38 +19,61 @@ function translateAuthError(message: string) {
   if (m.includes("email not confirmed")) return "Bạn chưa xác nhận email. Kiểm tra hộp thư (cả mục Spam).";
   if (m.includes("already registered")) return "Email này đã có tài khoản — hãy chuyển sang Đăng nhập.";
   if (m.includes("password") && m.includes("6")) return "Mật khẩu cần ít nhất 6 ký tự.";
-  if (m.includes("rate limit")) return "Thao tác quá nhiều lần. Đợi vài phút rồi thử lại.";
+  const wait = m.match(/after (\d+) seconds?/);
+  if (wait) return `Vui lòng đợi ${wait[1]} giây rồi gửi lại.`;
+  if (m.includes("rate limit")) return "Gửi quá nhiều email trong thời gian ngắn. Đợi vài phút rồi thử lại.";
+  if (m.includes("invalid") && m.includes("email")) return "Email không hợp lệ.";
   return "Có lỗi xảy ra. Vui lòng thử lại.";
 }
 
-export function LoginForm({ initialError }: { initialError: string | null }) {
+/** Supabase chỉ cho gửi lại email đặt lại mật khẩu sau ~60 giây */
+const RESEND_COOLDOWN = 60;
+
+export function LoginForm({
+  initialError,
+  initialMode = "signin",
+}: {
+  initialError: string | null;
+  initialMode?: Mode;
+}) {
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>("signin");
+  const [mode, setMode] = useState<Mode>(initialMode);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [cooldown, setCooldown] = useState(0);
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const t = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cooldown]);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState<"email" | null>(null);
   const [error, setError] = useState<string | null>(initialError);
   const [info, setInfo] = useState<string | null>(null);
 
+  async function sendResetEmail(target: string) {
+    setError(null);
+    setInfo(null);
+    setLoading("email");
+    // Email mẫu dùng {{ .RedirectTo }}?token_hash=… → /auth/confirm (mở trên máy nào cũng được)
+    const { error } = await createClient().auth.resetPasswordForEmail(target, {
+      redirectTo: `${window.location.origin}/auth/confirm`,
+    });
+    setLoading(null);
+    if (error) return setError(translateAuthError(error.message));
+    // Không tiết lộ email có tồn tại hay không
+    setSentTo(target);
+    setCooldown(RESEND_COOLDOWN);
+  }
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (mode === "forgot") return sendResetEmail(email.trim());
     setError(null);
     setInfo(null);
     setLoading("email");
     const supabase = createClient();
-
-    if (mode === "forgot") {
-      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-        redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
-      });
-      setLoading(null);
-      if (error) return setError(translateAuthError(error.message));
-      // Không tiết lộ email có tồn tại hay không
-      setInfo(
-        "Nếu email này có tài khoản, bạn sẽ nhận được link đặt lại mật khẩu trong vài phút (xem cả mục Spam). Mở link trên chính trình duyệt này.",
-      );
-      return;
-    }
 
     if (mode === "signin") {
       const { error } = await supabase.auth.signInWithPassword({
@@ -83,6 +106,43 @@ export function LoginForm({ initialError }: { initialError: string | null }) {
     setMode(m);
     setError(null);
     setInfo(null);
+    setSentTo(null);
+  }
+
+  if (mode === "forgot" && sentTo) {
+    return (
+      <div className="space-y-5 rounded-2xl border bg-card p-6 text-center shadow-sm">
+        <MailCheck className="mx-auto size-10 text-brand-accent" />
+        <div className="space-y-2">
+          <h2 className="font-heading text-base font-semibold">Kiểm tra hộp thư của bạn</h2>
+          <p className="text-sm text-muted-foreground">
+            Nếu <span className="font-medium text-foreground">{sentTo}</span> đã có tài khoản, email đặt lại mật khẩu
+            sẽ đến trong vài phút. Xem cả mục Spam/Quảng cáo.
+          </p>
+          <p className="text-sm text-muted-foreground">
+            Link dùng được 1 lần, hết hạn sau 1 giờ, mở trên điện thoại hay máy tính đều được.
+          </p>
+        </div>
+        {error && <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</p>}
+        <Button
+          variant="outline"
+          className="h-10 w-full"
+          disabled={cooldown > 0 || loading !== null}
+          onClick={() => sendResetEmail(sentTo)}
+        >
+          {loading === "email" && <Loader2 className="animate-spin" />}
+          {cooldown > 0 ? `Gửi lại sau ${cooldown} giây` : "Gửi lại email"}
+        </Button>
+        <div className="flex justify-between text-sm">
+          <button type="button" onClick={() => setSentTo(null)} className="text-muted-foreground hover:text-foreground">
+            Đổi email khác
+          </button>
+          <button type="button" onClick={() => switchMode("signin")} className="text-muted-foreground hover:text-foreground">
+            ← Quay lại đăng nhập
+          </button>
+        </div>
+      </div>
+    );
   }
 
   return (

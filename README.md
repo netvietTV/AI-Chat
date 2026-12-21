@@ -62,13 +62,13 @@ insert into public.allowed_emails (email, role) values ('ban@congty.vn', 'admin'
 ### 2.4 Cấu hình đăng nhập
 1. **Authentication → URL Configuration**:
    - **Site URL**: `http://localhost:3000` (khi deploy thì đổi thành domain Vercel).
-   - **Redirect URLs** → Add: `http://localhost:3000/auth/callback` (sau này thêm `https://<domain>/auth/callback`).
+   - **Redirect URLs** → Add: `http://localhost:3000/**` (sau này thêm `https://<domain>/**`). Cần có cả `/auth/callback` (xác nhận đăng ký) và `/auth/confirm` (quên mật khẩu) — dùng `/**` là đủ cả hai.
 2. **Đăng nhập bằng email**: mặc định đã bật. Supabase sẽ gửi email xác nhận khi đăng ký. Nếu muốn bỏ bước xác nhận (team nội bộ): **Authentication → Sign In / Providers → Email** → tắt **Confirm email**.
-3. **Quên mật khẩu / đổi mật khẩu** (đã có sẵn trong app):
-   - Trang đăng nhập có nút **Quên mật khẩu?** → Supabase gửi email chứa link → link mở trang `/reset-password` để đặt mật khẩu mới. Cần mở link **trên cùng trình duyệt** đã bấm gửi.
-   - Đã đăng nhập: bấm biểu tượng 🔑 ở góc dưới thanh bên (trang **Tài khoản**, `/account`) → nhập mật khẩu hiện tại + mật khẩu mới.
-   - Redirect URLs phải có `https://<domain>/**` (hoặc `…/auth/callback`) thì link trong email mới hoạt động.
-   - Email mặc định của Supabase chỉ gửi được ~2 email/giờ; team đông nên cấu hình SMTP riêng (**Authentication → Emails → SMTP Settings**).
+3. **Quên mật khẩu / đổi mật khẩu**:
+   - Luồng: trang đăng nhập → **Quên mật khẩu?** → nhập email → email chứa link `/auth/confirm?token_hash=…` → bấm **Tiếp tục đặt mật khẩu mới** → trang `/reset-password` → đặt mật khẩu mới → vào app, các thiết bị khác bị đăng xuất. Link mở trên máy/trình duyệt nào cũng được, dùng 1 lần, hết hạn sau 1 giờ. Gửi lại email được sau 60 giây.
+   - **Bắt buộc đổi mẫu email** (nếu không, link trong email vẫn là kiểu cũ, chỉ chạy trên đúng trình duyệt đã bấm gửi): **Authentication → Emails → Templates → Reset Password** → Subject: `Đặt lại mật khẩu NetViet AI Studio` → Body (chế độ Source): dán toàn bộ nội dung file `supabase/templates/recovery.html` → **Save**.
+   - **Nên cấu hình SMTP riêng**: email mặc định của Supabase chỉ gửi ~2 email/giờ và **chỉ gửi tới email thành viên của tổ chức Supabase** — người dùng khác sẽ không nhận được email quên mật khẩu/xác nhận. Vào **Authentication → Emails → SMTP Settings** → bật **Enable Custom SMTP**, điền thông tin SMTP (vd. Resend: host `smtp.resend.com`, port `465`, user `resend`, password = API key Resend; hoặc Gmail: host `smtp.gmail.com`, port `465`, user = địa chỉ Gmail, password = *App password* 16 ký tự tạo ở myaccount.google.com → Bảo mật → Mật khẩu ứng dụng).
+   - Trang `/reset-password` chỉ vào được ngay sau khi bấm link trong email (15 phút). Đã đăng nhập mà muốn đổi mật khẩu: bấm biểu tượng 🔑 ở góc dưới thanh bên (trang **Tài khoản**, `/account`) → nhập mật khẩu hiện tại + mật khẩu mới.
 4. App **không dùng đăng nhập Google** (đã bỏ nút). Có thể tắt hẳn ở **Authentication → Sign In / Providers → Google**.
 
 ## 3. Điền biến môi trường
@@ -209,7 +209,7 @@ Làm lần lượt — mục nào không đúng như mô tả thì chụp màn h
    - Bấm **Deploy**, đợi 1–3 phút → nhận domain dạng `https://netviet-ai-studio.vercel.app`.
 3. **Báo domain mới cho Supabase**: **Authentication → URL Configuration**
    - **Site URL** = domain Vercel.
-   - **Redirect URLs** thêm `https://<domain>/auth/callback`.
+   - **Redirect URLs** thêm `https://<domain>/**`.
 4. **Thử lại** đăng nhập + chat trên domain thật.
 5. Về sau: mỗi lần `git push` lên nhánh `main`, Vercel tự deploy lại. Đổi biến môi trường trên Vercel thì phải **Redeploy** (Deployments → ⋯ → Redeploy) mới có hiệu lực.
 
@@ -241,7 +241,7 @@ grep -rl "sk-ant-\|ANTHROPIC_API_KEY" .next/static
 | Mở app bị chuyển tới trang “Chưa cấu hình xong” | Chưa có `.env.local` hoặc thiếu biến Supabase. Điền xong phải tắt và chạy lại `npm run dev`. |
 | Đăng nhập email Chủ mà không thấy mục Quản trị | Email trong bảng `allowed_emails` phải **viết thường**, trùng khớp tuyệt đối, role = `admin`. |
 | Quản trị → API key báo “chưa có APP_ENCRYPTION_KEY” | Thêm biến này vào `.env.local` (hoặc Vercel) rồi chạy lại server / Redeploy. |
-| Bấm link quên mật khẩu bị báo “Link … đã hết hạn” | Link chỉ dùng 1 lần, có hạn, và phải mở trên đúng trình duyệt đã yêu cầu. Kiểm tra Redirect URLs có domain của app. Gửi lại link. |
+| Bấm link quên mật khẩu bị báo “Link … đã hết hạn” | Link chỉ dùng 1 lần, hết hạn sau 1 giờ. Kiểm tra đã dán mẫu email `supabase/templates/recovery.html` và Redirect URLs có `https://<domain>/**`. Gửi lại link. |
 | Model hiện “Chưa có API key của hãng này” | Chủ vào Quản trị → API key nhập key của hãng đó. |
 | “API key … không hợp lệ” / “hết credit” | Kiểm tra key trên trang của hãng, nạp thêm credit. |
 | “Model … không tồn tại” | Model ID ở Quản trị → Model gõ sai, hoặc tài khoản API chưa có quyền dùng model đó. |

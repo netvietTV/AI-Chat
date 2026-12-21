@@ -27,6 +27,13 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  // Link quên mật khẩu rơi về Site URL (khi /auth/confirm chưa nằm trong Redirect URLs) → chuyển tiếp
+  if (pathname === "/" && request.nextUrl.searchParams.has("token_hash")) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/auth/confirm";
+    return NextResponse.redirect(url);
+  }
+
   let response = NextResponse.next({ request });
 
   const supabase = createServerClient(SUPABASE_URL, SUPABASE_KEY, {

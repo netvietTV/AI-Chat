@@ -1,14 +1,20 @@
 import Image from "next/image";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
+import { RECOVERY_COOKIE } from "@/lib/password-recovery";
 import { ResetPasswordClient } from "./reset-client";
 
 export const metadata = { title: "Đặt mật khẩu mới" };
 
-/** Mở từ link "quên mật khẩu" trong email: /auth/callback đã đổi mã thành phiên đăng nhập trước khi tới đây */
+/**
+ * Mở sau khi xác minh link "quên mật khẩu" (/auth/confirm hoặc /auth/callback): đã có phiên đăng nhập + cookie đặt lại.
+ * Không có cookie (vd. đang đăng nhập bình thường rồi gõ thẳng URL) → sang /account, nơi phải nhập mật khẩu cũ.
+ */
 export default async function ResetPasswordPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login?error=reset_expired");
+  if (!(await cookies()).has(RECOVERY_COOKIE)) redirect("/account");
 
   return (
     <main className="flex min-h-full items-center justify-center bg-muted/60 px-4 py-12">
