@@ -11,7 +11,7 @@ import {
   getModelConfig,
   supportsStreaming,
 } from "@/lib/ai/providers";
-import { toVietnameseError } from "@/lib/ai/errors";
+import { formatErrorCode, getProviderErrorCode, getProviderErrorDetail, toVietnameseError } from "@/lib/ai/errors";
 import {
   buildModelMessages,
   estimateTokens,
@@ -311,6 +311,7 @@ export async function POST(req: Request) {
       let outputTokens: number | undefined;
       let chargeUsd: number | undefined;
       let estimatedInput = 0;
+      const startedAt = Date.now();
 
       try {
         const ctx = await manageContext({
@@ -378,7 +379,16 @@ export async function POST(req: Request) {
 
       const aborted = signal.aborted;
       const errorMessage = streamError ? toVietnameseError(streamError, cfg) : null;
-      if (streamError) console.error("[api/chat] provider error:", cfg.providerLabel, cfg.apiModelId, errorMessage);
+      if (streamError) {
+        // Ghi mã lỗi + câu mô tả lỗi đã che key; không ghi nội dung chat
+        const ec = getProviderErrorCode(streamError);
+        console.error(
+          `[api/chat] provider error: provider=${cfg.providerLabel} model=${cfg.apiModelId} ` +
+            `status=${ec.status ?? "-"} code=${ec.code ?? "-"} kind=${ec.kind} ` +
+            `elapsed=${Math.round((Date.now() - startedAt) / 1000)}s partial=${text.length > 0} ` +
+            `(${formatErrorCode(ec) || "không có mã"}) detail="${getProviderErrorDetail(streamError)}"`,
+        );
+      }
 
       // Không sinh được chữ nào và có lỗi → báo lỗi, không lưu tin trống
       if (!text && errorMessage) {

@@ -20,11 +20,85 @@ function extract(error: unknown): ErrorInfo {
   return { message: String(error), body: "" };
 }
 
+/** Lấy mã máy trong body lỗi: Livecode `{ error, code }`, OpenAI `{ error: { code | type } }`, Anthropic `{ error: { type } }` */
+function parseErrorCode(body: string): string | undefined {
+  try {
+    const j = JSON.parse(body) as { code?: unknown; error?: unknown; type?: unknown };
+    if (typeof j.code === "string") return j.code;
+    if (j.error && typeof j.error === "object") {
+      const e = j.error as { code?: unknown; type?: unknown; status?: unknown };
+      if (typeof e.code === "string") return e.code;
+      if (typeof e.status === "string") return e.status;
+      if (typeof e.type === "string") return e.type;
+    }
+    if (typeof j.type === "string") return j.type;
+  } catch {
+    /* body không phải JSON */
+  }
+  return undefined;
+}
+
+export interface ProviderErrorCode {
+  /** HTTP status nhà cung cấp trả về (nếu có) */
+  status?: number;
+  /** Mã máy, vd. upstream_error, rate_limited (chỉ chữ/số/_/-, tối đa 60 ký tự) */
+  code?: string;
+  /** Tên loại lỗi phía SDK, vd. AI_APICallError, AI_RetryError */
+  kind: string;
+}
+
 /**
- * Chuyển lỗi của nhà cung cấp AI thành thông báo tiếng Việt dễ hiểu.
+ * Mã lỗi an toàn để ghi log và hiện cho người dùng: CHỈ status + mã máy, không bao giờ kèm câu lỗi gốc
+ * (câu lỗi của một số hãng có lộ một phần API key).
+ */
+export function getProviderErrorCode(error: unknown): ProviderErrorCode {
+  const kind = error instanceof Error ? error.name : typeof error;
+  const { status, body } = extract(error);
+  const raw = parseErrorCode(body) ?? (StreamProviderError.isInstance(error) ? body : undefined);
+  const code = raw && /^[\w.-]{1,60}$/.test(raw) ? raw : undefined;
+  return { status, code, kind };
+}
+
+/**
+ * Câu mô tả lỗi của nhà cung cấp — CHỈ để ghi log server, không gửi cho client.
+ * Che mọi chuỗi trông giống key/token, cắt tối đa 300 ký tự.
+ */
+export function getProviderErrorDetail(error: unknown): string {
+  const { body } = extract(error);
+  let detail = "";
+  try {
+    const j = JSON.parse(body) as { error?: unknown; message?: unknown };
+    if (typeof j.error === "string") detail = j.error;
+    else if (j.error && typeof j.error === "object" && typeof (j.error as { message?: unknown }).message === "string")
+      detail = (j.error as { message: string }).message;
+    else if (typeof j.message === "string") detail = j.message;
+  } catch {
+    detail = body.replace(/<[^>]*>/g, " ");
+  }
+  return detail
+    .replace(/\b(sk|nx_live|nx_test|key|AIza|pk|rk)[-_][\w-]{6,}/gi, "[đã che]")
+    .replace(/\b[A-Za-z0-9_-]{32,}\b/g, "[đã che]")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 300);
+}
+
+/** "502 upstream_error" / "524" / "" */
+export function formatErrorCode({ status, code }: ProviderErrorCode): string {
+  return [status, code].filter(Boolean).join(" ");
+}
+
+/**
+ * Chuyển lỗi của nhà cung cấp AI thành thông báo tiếng Việt dễ hiểu, kèm mã lỗi thật ở cuối (nếu có).
  * Không bao giờ trả về API key hay chi tiết nhạy cảm.
  */
 export function toVietnameseError(error: unknown, model: ModelConfig): string {
+  const message = translate(error, model);
+  const code = formatErrorCode(getProviderErrorCode(error));
+  return code ? `${message} (Mã lỗi: ${code})` : message;
+}
+
+function translate(error: unknown, model: ModelConfig): string {
   const provider = model.providerLabel;
 
   if (LoadAPIKeyError.isInstance(error)) {
@@ -33,6 +107,27 @@ export function toVietnameseError(error: unknown, model: ModelConfig): string {
 
   const { status, message, body } = extract(error);
   const text = `${message} ${body}`.toLowerCase();
+  const code = parseErrorCode(body);
+
+  // Mã riêng của Livecode (xem Fullreference.md → Errors)
+  if (code === "upstream_error") {
+    return `Hãng gốc của model ${model.label} đang lỗi nên ${provider} không trả lời được. Bạn chưa bị trừ tiền. Thử lại sau ít phút hoặc đổi model khác.`;
+  }
+  if (code === "monthly_cap_reached") {
+    return `API key ${provider} đã dùng hết hạn mức tháng này. Báo Chủ tài khoản nâng hạn mức hoặc đổi key.`;
+  }
+  if (code === "tenant_unavailable") {
+    return `Tài khoản ${provider} đang bị tạm khoá. Báo Chủ tài khoản liên hệ nhà cung cấp.`;
+  }
+  if (code === "not_configured") {
+    return `${provider} chưa mở chức năng này. Đổi model khác hoặc báo Chủ tài khoản.`;
+  }
+  if (code === "streaming_unsupported") {
+    return `${provider} không hỗ trợ trả chữ dần. Báo Chủ tài khoản sửa kết nối nhà cung cấp thành "Không streaming" (Quản trị).`;
+  }
+  if (status === 504 || status === 524 || status === 408) {
+    return `${provider} chờ quá lâu nên ngắt yêu cầu (câu trả lời dài). Thử lại, chia nhỏ yêu cầu, hoặc đổi sang model nhanh hơn.`;
+  }
 
   if (text.includes("insufficient_quota") || text.includes("credit balance") || text.includes("billing") || status === 402) {
     return `Tài khoản ${provider} đã hết credit/quota. Báo Chủ tài khoản nạp thêm tiền trên trang quản lý API của hãng.`;
