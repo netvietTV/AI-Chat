@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, MailCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { requestPasswordReset } from "@/app/actions/password-recovery";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -56,12 +57,10 @@ export function LoginForm({
     setError(null);
     setInfo(null);
     setLoading("email");
-    // Email mẫu dùng {{ .RedirectTo }}?token_hash=… → /auth/confirm (mở trên máy nào cũng được)
-    const { error } = await createClient().auth.resetPasswordForEmail(target, {
-      redirectTo: `${window.location.origin}/auth/confirm`,
-    });
+    // Gửi từ server (không PKCE) → email mẫu {{ .RedirectTo }}?token_hash=… → /auth/confirm, mở trên máy nào cũng được
+    const { error } = await requestPasswordReset(target).catch(() => ({ error: "network" }));
     setLoading(null);
-    if (error) return setError(translateAuthError(error.message));
+    if (error) return setError(translateAuthError(error));
     // Không tiết lộ email có tồn tại hay không
     setSentTo(target);
     setCooldown(RESEND_COOLDOWN);
