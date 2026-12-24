@@ -20,9 +20,16 @@ export async function verifyRecoveryToken(tokenHash: string): Promise<{ error: s
   const supabase = await createClient();
   const { error } = await supabase.auth.verifyOtp({ type: "recovery", token_hash: parsed.data });
   if (error) {
+    // Ghi lý do thật (không có token/mật khẩu) để chẩn đoán trên Vercel Logs
+    const code = "code" in error && typeof error.code === "string" ? error.code : undefined;
+    console.error(
+      `[auth/confirm] verifyOtp failed: status=${error.status ?? "-"} code=${code ?? "-"} message="${error.message.slice(0, 200)}"`,
+    );
+    const tag = ` (Mã lỗi: ${[error.status, code].filter(Boolean).join(" ") || "không rõ"})`;
     const m = error.message.toLowerCase();
-    if (m.includes("rate limit")) return { error: "Thao tác quá nhiều lần. Đợi vài phút rồi thử lại." };
-    return { error: "Link đã hết hạn hoặc đã được dùng. Hãy yêu cầu gửi lại email đặt lại mật khẩu." };
+    if (m.includes("rate limit") || code === "over_request_rate_limit")
+      return { error: "Thao tác quá nhiều lần. Đợi vài phút rồi thử lại." + tag };
+    return { error: "Link đã hết hạn hoặc đã được dùng. Hãy yêu cầu gửi lại email đặt lại mật khẩu." + tag };
   }
 
   (await cookies()).set(RECOVERY_COOKIE, "1", recoveryCookieOptions);
