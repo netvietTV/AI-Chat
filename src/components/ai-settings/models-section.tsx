@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Pencil, Plus, Star, Trash2 } from "lucide-react";
+import { Pencil, Plus, RefreshCw, Star, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -17,6 +17,7 @@ import { deleteModel, saveModel, setModelEnabled, type AiScope, type ModelInput 
 import { PROVIDER_LABELS, PROVIDERS, type ModelConfig, type Provider } from "@/models.config";
 import { formatTokens } from "@/lib/format";
 import { Field, selectClass, Toggle, useAction, type ConnectionRow, type KeyStatus } from "./shared";
+import { ModelSyncDialog } from "./model-sync-dialog";
 
 function emptyModel(scope: AiScope, connections: ConnectionRow[]): ModelInput {
   const first = connections[0];
@@ -59,6 +60,9 @@ export function ModelsSection({
       ? connections.some((c) => c.id === m.customProviderId)
       : keys.some((k) => k.provider === m.provider && (k.hint || k.hasEnvKey));
   const canAdd = !personal || connections.length > 0;
+  // Đồng bộ giá/model chỉ cho nhà cung cấp kiểu OpenAI (vd. Livecode) dùng chung
+  const syncable = personal ? [] : connections.filter((c) => c.kind === "openai_compatible");
+  const [syncing, setSyncing] = useState(false);
 
   return (
     <div className="space-y-4">
@@ -68,11 +72,20 @@ export function ModelsSection({
             ? "Thêm nhà cung cấp (API key) của bạn trước, rồi mới thêm model."
             : "Model ID phải đúng tên nhà cung cấp quy định. Tên hiển thị thì đặt tuỳ ý."}
         </p>
-        <Button disabled={!canAdd} onClick={() => setEditing({ modelId: null, value: emptyModel(scope, connections) })}>
-          <Plus />
-          Thêm model
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          {syncable.length > 0 && (
+            <Button variant="outline" onClick={() => setSyncing(true)} title="Lấy giá và model chat mới nhất từ nhà cung cấp">
+              <RefreshCw />
+              Đồng bộ giá & model
+            </Button>
+          )}
+          <Button disabled={!canAdd} onClick={() => setEditing({ modelId: null, value: emptyModel(scope, connections) })}>
+            <Plus />
+            Thêm model
+          </Button>
+        </div>
       </div>
+      {syncing && <ModelSyncDialog connections={syncable} onClose={() => setSyncing(false)} />}
 
       <div className="overflow-x-auto rounded-2xl border">
         <table className="w-full text-sm">

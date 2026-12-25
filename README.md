@@ -147,6 +147,13 @@ Model riêng hiện trong menu chọn model với nhóm *“Tên (riêng)”*, *
 
 App không tạo sẵn model nào — thêm model nào thì chỉ model đó hiện cho thành viên. Model thiếu API key hiện chữ đỏ trong menu chọn model và không chọn được.
 
+**Đồng bộ giá & model (nhà cung cấp kiểu Livecode):** **Quản trị → Model → Đồng bộ giá & model** → app lấy danh sách model chat + giá theo tài khoản từ `GET /models` và hiện bảng xem trước:
+- *Model đang dùng có giá thay đổi*: giá cũ (gạch ngang) → giá mới (đỏ = tăng, xanh = giảm). Tick **Cập nhật theo giá mới**.
+- *Model mới chưa có trong app*: tick model muốn thêm (thêm vào là bật ngay cho team; tên hiển thị, Nhận ảnh, temperature sửa lại được trong form).
+- *Nhà cung cấp không còn bán*: chỉ báo, không tự xoá — nên tắt model đó.
+- Bấm **Áp dụng**. Chưa bấm thì không có gì thay đổi. Nên làm mỗi khi nhà cung cấp báo đổi giá.
+- Nếu hiện khung vàng “Không đọc được giá”: bấm **Chép dữ liệu** gửi cho người phát triển.
+
 ### Studio — tạo ảnh, video, giọng đọc, nhạc
 Dùng chung API key của nhà cung cấp bên thứ 3 kiểu Livecode (có `POST /generations`). Chủ vào **Quản trị → Media**:
 1. Xem **số dư**, **chi tiêu tháng** và **hạn mức tháng của key** (hạn mức đặt trong trang quản trị của Livecode — app không tự giới hạn từng người).

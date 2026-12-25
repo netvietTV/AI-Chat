@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/auth";
 import { encryptSecret, isEncryptionConfigured } from "@/lib/crypto";
 import { CONNECTION_KINDS, PROVIDERS } from "@/models.config";
+import { slugify } from "@/lib/slug";
 
 /**
  * Kết nối AI (nhà cung cấp + key) và model.
@@ -38,12 +39,6 @@ const fail = (error: string): Result => ({ ok: false, error });
 
 const MODEL_ID_RE = /^[A-Za-z0-9._:\-/@]+$/;
 const MODEL_ID_MSG = "Model ID chỉ gồm chữ, số và . _ - : / @ (không dấu cách)";
-
-/** Tên → chuỗi không dấu dùng làm tiền tố id model */
-function slugify(s: string) {
-  const plain = s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/gi, "d").toLowerCase();
-  return plain.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "custom";
-}
 
 // ------------------------------------------------------------------ Kết nối (nhà cung cấp)
 

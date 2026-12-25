@@ -121,10 +121,16 @@ interface RawModel {
   tag?: string | null;
 }
 
+/** Danh sách model thô từ GET /models (cả chat lẫn media), giá theo tài khoản */
+export async function fetchRawModels(conn: CustomConnection): Promise<Record<string, unknown>[]> {
+  const body = await call<{ data?: unknown[] } | unknown[]>(conn, "/models");
+  const list = Array.isArray(body) ? body : (body?.data ?? []);
+  return list.filter((m): m is Record<string, unknown> => Boolean(m) && typeof m === "object" && !Array.isArray(m));
+}
+
 /** Toàn bộ model media (bỏ model chat) kèm giá theo tài khoản */
 export async function fetchMediaCatalog(conn: CustomConnection): Promise<CatalogModel[]> {
-  const body = await call<{ data?: RawModel[] } | RawModel[]>(conn, "/models");
-  const list = Array.isArray(body) ? body : (body?.data ?? []);
+  const list = (await fetchRawModels(conn)) as RawModel[];
   return list
     .filter((m): m is RawModel & { air: string; mode: MediaMode } =>
       typeof m.air === "string" && MEDIA_MODES.includes(m.mode as MediaMode),
